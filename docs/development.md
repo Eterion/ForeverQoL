@@ -4,6 +4,7 @@
 - `./tools/deploy.ps1` installs and verifies a numbered development build in `C:\Games\World of Warcraft\_forever_\Interface\AddOns\ForeverQoL`. Use `-AddOnsPath` for another installation or a deploy rehearsal. The source TOC stays at the public version baseline.
 - `./tools/package.ps1` validates and creates `dist/vVERSION/ForeverQoL-VERSION.zip` and `release.json` (Camelot flavor), without local build identifiers.
 - `./tools/build-quest-items.ps1 -Upstream PATH` rebuilds quest-item data from the clean revision in `tools/upstream-revision.txt`. Locally the QuestsStarts `work/QuestieDB` checkout can be used. Release CI fetches the pin into this project's `work/QuestieDB`, rebuilds all 18 profiles and rejects generated differences. Source licensing and provenance ship in the addon.
+- `./tools/build-quest-markers.ps1` renders the original silver-check and amber-question medallions into 64x64 RGBA PNGs. They display at 16px near the bag item's top-left corner, following Dialogue UI's compact reward-badge treatment. No Dialogue UI assets or dependency are included. The check means all known quest uses are completed; the question means an unfinished related quest was removed and the item may be needed again. Neither recommends selling or deleting the item. Unknown data and active/future/repeatable uses remain unmarked.
 - Public releases require an explicit owner request and the manual **Release ForeverQoL** GitHub Actions workflow. Development deployments do not consume public version numbers.
 
 ## Client reference and validation

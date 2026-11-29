@@ -3,6 +3,10 @@ local Q = { turnedIn = {} }
 F.QuestItems = Q
 local scheduled, tooltipHooked, bagsHooked, questLogDirty
 local itemCache, questCache = {}, {}
+local markerTextures = {
+    'Interface\\AddOns\\ForeverQoL\\Art\\QuestItemCompleted.png',
+    'Interface\\AddOns\\ForeverQoL\\Art\\QuestItemUncertain.png',
+}
 
 function Q.Invalidate()
     if next(itemCache) then itemCache = {} end
@@ -88,7 +92,7 @@ function Q.GetStatus(bag, slot)
         if disposition == 2 then removed = true end
     end
     return Store({ removed = removed, item = item, extraID = extraID,
-        heading = removed and 'Quest item not currently needed' or 'No remaining known quest use',
+        heading = removed and 'Quest use uncertain' or 'Known quest uses completed',
         explanation = removed and 'Its unfinished related quests were removed from your quest log. This item may be needed again if you accept them.'
             or 'All known quests using this item have been turned in. Other non-quest uses may still exist.' })
 end
@@ -112,7 +116,8 @@ function Q.AppendTooltip(tooltip, bag, slot)
     local status = Q.GetStatus(bag, slot)
     if not status then return end
     tooltip:AddLine(' ')
-    tooltip:AddLine('ForeverQoL: ' .. status.heading, 1, status.removed and 0.75 or 0.35, 0.2, true)
+    tooltip:AddLine('ForeverQoL: ' .. status.heading, status.removed and 1 or 0.82,
+        status.removed and 0.76 or 0.88, status.removed and 0.25 or 0.92, true)
     tooltip:AddLine(status.explanation, 1, 1, 1, true)
     for _, detail in ipairs(Q.GetDetails(status)) do
         tooltip:AddLine(detail, 0.85, 0.85, 0.85, true)
@@ -128,23 +133,17 @@ function Q.UpdateButton(button)
     if button.ForeverQoLQuestMarkerKind == kind then return end
     button.ForeverQoLQuestMarkerKind = kind
     if status and not button.ForeverQoLQuestMarker then
-        -- Match the upgrade badge's corner-overlay treatment, using different
-        -- Blizzard artwork instead of font glyphs or the green upgrade arrow.
+        -- Dialogue UI-inspired compact corner medallion. Only add artwork to
+        -- the item button; leave native scripts, frame levels and icons alone.
         local marker = button:CreateTexture(nil, 'OVERLAY', nil, 7)
-        marker:SetSize(20, 20)
-        marker:SetPoint('TOPLEFT', button, 'TOPLEFT', 0, 0)
+        marker:SetSize(16, 16)
+        marker:SetPoint('CENTER', button.icon or button.Icon or button, 'TOPLEFT', 6, -6)
         button.ForeverQoLQuestMarker = marker
     end
     local marker = button.ForeverQoLQuestMarker
     if marker then
         if status then
-            local atlas = status.removed and 'services-icon-warning' or 'common-icon-redx'
-            if C_Texture.GetAtlasInfo(atlas) then
-                marker:SetAtlas(atlas)
-            else
-                marker:SetTexture(status.removed and 'Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew'
-                    or 'Interface\\Buttons\\UI-GroupLoot-Pass-Up')
-            end
+            marker:SetTexture(markerTextures[kind])
             marker:Show()
         else
             marker:Hide()

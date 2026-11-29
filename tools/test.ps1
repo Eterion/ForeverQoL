@@ -24,4 +24,11 @@ foreach ($line in Get-Content -LiteralPath (Join-Path $addon 'ForeverQoL.toc')) 
     if ($line.Trim() -and -not $line.StartsWith('#') -and -not (Test-Path -LiteralPath (Join-Path $addon $line))) { throw "Missing TOC entry: $line" }
 }
 if ((Get-Content -LiteralPath (Join-Path $addon 'Core.lua') -Raw) -notmatch '(?m)^local developmentBuild = nil --') { throw 'Source must not contain a development build identifier.' }
+foreach ($name in @('QuestItemCompleted', 'QuestItemUncertain')) {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $addon "Art/$name.png"))
+    if ($bytes.Length -lt 33 -or [BitConverter]::ToString($bytes[0..7]) -ne '89-50-4E-47-0D-0A-1A-0A' -or
+        [BitConverter]::ToString($bytes[16..23]) -ne '00-00-00-40-00-00-00-40' -or $bytes[25] -ne 6) {
+        throw "Expected a 64x64 RGBA PNG marker: $name"
+    }
+}
 Write-Output 'Shipped Lua syntax, TOC entries, and release build marker passed.'

@@ -64,6 +64,7 @@ CreateFrame = function()
     return { RegisterEvent = function() end, SetScript = function(_, _, fn) frameEvent = fn end }
 end
 local button = {
+    icon = {},
     GetBagID = function() return 0 end, GetID = function() return 1 end,
     CreateTexture = function(_, _, layer, _, sublevel)
         marker = {layer = layer, sublevel = sublevel,
@@ -100,9 +101,11 @@ Changed()
 local status = Q.GetStatus(0, 1)
 check(status and not status.removed and Q.GetDetails(status)[1] == 'Completed: Localized quest.', 'completed use names localized quest without quest ID')
 Q.RefreshButtons()
-check(marker and marker.shown and marker.atlas == 'common-icon-redx', 'obsolete quest item gets native red cross badge')
-check(marker.width == 20 and marker.height == 20 and marker.point[1] == 'TOPLEFT'
-    and marker.layer == 'OVERLAY' and marker.sublevel == 7, 'badge uses upgrade-style corner footprint above item art')
+check(marker and marker.shown and marker.texture:find('QuestItemCompleted.png', 1, true), 'completed quest uses receive silver check artwork')
+check(marker.width == 16 and marker.height == 16 and marker.point[1] == 'CENTER' and marker.point[2] == button.icon
+    and marker.point[3] == 'TOPLEFT' and marker.point[4] == 6 and marker.point[5] == -6
+    and marker.layer == 'OVERLAY' and marker.sublevel == 7, 'compact marker straddles item-art corner without covering most of the item')
+check(status.heading == 'Known quest uses completed', 'completed marker describes quest evidence rather than a sale recommendation')
 check(type(hooks.UpdateQuestItem) == 'function' and type(hooks.SetBagItem) == 'function', 'hooks native item refresh and bag tooltip')
 hooks.SetBagItem(tooltip, 0, 1)
 check(table.concat(tooltip.lines, '\n'):find('All known quests') and table.concat(tooltip.lines, '\n'):find('Completed:'), 'tooltip explains evidence and limited scope')
@@ -151,15 +154,17 @@ drain()
 status = Q.GetStatus(0, 1)
 check(status and status.removed and Q.GetDetails(status)[1]:find('Removed from log:'), 'explicit removal records removed quest with reason')
 Q.RefreshButtons()
-check(marker.atlas == 'services-icon-warning' and marker.shown, 'removed use gets native amber warning badge')
-C_Texture.GetAtlasInfo = function() return nil end
+check(marker.texture:find('QuestItemUncertain.png', 1, true) and marker.shown, 'removed use receives amber question-mark artwork')
+check(status.heading == 'Quest use uncertain' and status.explanation:find('may be needed again', 1, true),
+    'uncertain marker explicitly explains that the quest item may still be needed')
+C_Texture.GetAtlasInfo = function() error('marker must not depend on atlas availability') end
 button.ForeverQoLQuestMarkerKind = nil
 Q.UpdateButton(button)
-check(marker.shown and marker.texture:find('UI%-Dialog%-Icon%-AlertNew'), 'missing warning atlas falls back to Blizzard warning artwork')
+check(marker.shown and marker.texture:find('QuestItemUncertain.png', 1, true), 'uncertain artwork works without native atlas support or Dialogue UI')
 completed[1] = true
 Changed()
 Q.UpdateButton(button)
-check(marker.shown and marker.texture:find('UI%-GroupLoot%-Pass%-Up'), 'missing cross atlas falls back to Blizzard pass artwork')
+check(marker.shown and marker.texture:find('QuestItemCompleted.png', 1, true), 'uncertain-to-completed transition replaces the marker texture')
 completed[1] = nil
 C_Texture.GetAtlasInfo = function() return {} end
 Q.OnEvent(nil, 'QUEST_ACCEPTED', 1)
@@ -195,8 +200,8 @@ local questCalls, titleCalls, logScans, iconWrites = 0, 0, 0, 0
 C_QuestLog.IsQuestFlaggedCompleted = function(id) questCalls = questCalls + 1; return originalCompleted(id) end
 C_QuestLog.GetTitleForQuestID = function(id) titleCalls = titleCalls + 1; return originalTitle(id) end
 C_QuestLog.GetNumQuestLogEntries = function() logScans = logScans + 1; return #log end
-local originalSetAtlas = marker.SetAtlas
-marker.SetAtlas = function(self, atlas) iconWrites = iconWrites + 1; originalSetAtlas(self, atlas) end
+local originalSetTexture = marker.SetTexture
+marker.SetTexture = function(self, texture) iconWrites = iconWrites + 1; originalSetTexture(self, texture) end
 info.itemID, completed[1], native = 100, true, {}
 Q.Invalidate()
 local cachedStatus = Q.GetStatus(0, 1)
@@ -209,7 +214,7 @@ check(titleCalls == 1, 'tooltip detail names are resolved once per status')
 button.ForeverQoLQuestMarkerKind = nil
 Q.UpdateButton(button)
 Q.UpdateButton(button)
-check(iconWrites == 1, 'unchanged marker avoids repeated atlas writes')
+check(iconWrites == 1, 'unchanged marker avoids repeated texture writes')
 Q.ScheduleRefresh(); drain()
 check(logScans == 0, 'bag-only refresh does not scan quest log')
 Q.OnEvent(nil, 'QUEST_LOG_UPDATE'); Q.OnEvent(nil, 'QUEST_LOG_UPDATE'); drain()
