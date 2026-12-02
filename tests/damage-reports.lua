@@ -83,6 +83,19 @@ local window={
     SetScript=function() error('must not replace native scripts') end,
     SetPoint=function() error('must not move native meter') end,
 }
+local paintedRows, timerText
+local provider={EnumerateEntireRange=function() return ipairs(session.combatSources) end}
+local scrollBox={
+    GetDataProvider=function() return provider end,
+    ForEachFrame=function(_, callback)
+        for index, row in ipairs(paintedRows or session.combatSources) do
+            callback({index=index, sourceName=row.name, value=row.totalAmount, valuePerSecond=row.amountPerSecond})
+        end
+    end,
+}
+window.GetScrollBox=function() return scrollBox end
+window.GetSessionTimerFontString=function() return {GetText=function() return timerText end} end
+timerText='[01:05]'
 ForeverQoLDB={}; Menu={}
 local F={Print=function(message) messages[#messages+1]=message end}
 assert(loadfile(root..'/addon/ForeverQoL/DamageReports.lua'))('ForeverQoL',F)
@@ -96,13 +109,59 @@ check(hookCount==1,'retries late menu API once without duplicate hooks')
 local lines,reason=R.BuildReport(window,3)
 check(lines and #lines==4 and lines[1]:find('Damage Done - Current fight (1:05)',1,true),'report reflects selected statistic and current duration')
 check(lines[2]=='1. Alice-Realm - 250.0k (5.0k DPS)','damage row includes native total and rate')
-check(calls[#calls][2]==1 and calls[#calls][3]==0,'current query uses selected session and damage type')
+check(#calls==0,'report reads bound rows without another combat-session query')
 sessionType=0; lines=R.BuildReport(window,3)
-check(lines[1]:find('Overall',1,true) and calls[#calls][2]==0,'overall enum zero is not confused with missing selection')
+check(lines[1]:find('Overall',1,true),'overall enum zero is not confused with missing selection')
 sessionType=2; lines=R.BuildReport(window,3)
-check(lines[1]:find('Last fight',1,true) and calls[#calls][2]==2,'expired session is labeled last fight rather than current')
-sessionType=nil; sessionID=7; lines=R.BuildReport(window,3)
-check(lines[1]:find('Boss fight (2:05)',1,true) and calls[#calls][1]=='id','historical report uses selected ID and session name')
+check(lines[1]:find('Last fight',1,true),'expired session is labeled last fight rather than current')
+sessionType=nil; sessionID=7; timerText='[02:05]'; lines=R.BuildReport(window,3)
+check(lines[1]:find('Boss fight (2:05)',1,true) and #calls==0,'historical report reads bound rows and selected session name')
+sessionType=1; lines=R.BuildReport(window,3)
+check(lines[1]:find('Current fight',1,true) and not lines[1]:find('Boss fight',1,true),'session type takes precedence over a retained history ID')
+
+-- Historical selection can have different API results and previously painted
+-- rows. Keep names and numbers paired, and never query fresh combat sources.
+local initialSources=session.combatSources
+sessionType=nil; sessionID=7; timerText='[00:52]'
+session.combatSources={
+    {name='Roxy Quagmire',totalAmount=4572,amountPerSecond=87.9},
+    {name='Krofraen Rockhand',totalAmount=3744,amountPerSecond=72},
+    {name='Vorr Urtrok',totalAmount=2455,amountPerSecond=47.2},
+    {name='Dzun Tzil',totalAmount=2208,amountPerSecond=42.5},
+    {name='Tono Vic',totalAmount=1036,amountPerSecond=19.9},
+}
+local querySources={combatSources={
+    {name='Krofraen Rockhand',totalAmount=4157,amountPerSecond=92.4},
+    {name='Roxy Quagmire',totalAmount=3289,amountPerSecond=73.1},
+}}
+C_DamageMeter.GetCombatSessionFromID=function() error('report must not requery historical combat sources') end
+C_DamageMeter.GetCombatSessionFromType=function() return querySources end
+paintedRows=session.combatSources
+lines=R.BuildReport(window,5)
+check(lines and lines[2]=='1. Roxy Quagmire - 4.6k (88 DPS)' and
+    lines[4]=='3. Vorr Urtrok - 2.5k (47 DPS)' and lines[5]:find('4. Dzun Tzil - 2.2k',1,true),
+    'history reports use displayed ordering and name/value pairs despite divergent API results')
+check(lines[1]:find('(0:52)',1,true),'displayed timer takes precedence over history metadata duration')
+paintedRows={session.combatSources[1], session.combatSources[2]}
+check(#R.BuildReport(window,5)==6,'offscreen rows remain available from the same bound provider')
+check(session.combatSources[3].name=='Vorr Urtrok' and session.combatSources[3].totalAmount==2455,
+    'report leaves native provider rows untouched')
+session.combatSources=querySources.combatSources
+local _, updating=R.BuildReport(window,5)
+check(updating and updating:find('Reselect',1,true),'stale painted rows cannot be silently mixed with a changed provider')
+paintedRows={{name=secret,totalAmount=4157,amountPerSecond=92.4}}
+check(not R.BuildReport(window,5),'secret painted names fail closed before comparison')
+paintedRows={{name='Krofraen Rockhand',totalAmount=secret,amountPerSecond=92.4}}
+check(not R.BuildReport(window,5),'secret painted amounts fail closed before comparison')
+paintedRows={{name='Krofraen Rockhand',totalAmount=4157,amountPerSecond=secret}}
+check(not R.BuildReport(window,5),'secret painted rates fail closed before comparison')
+provider=nil
+check(not R.BuildReport(window,5),'missing bound provider does not fall back to another stats query')
+provider={EnumerateEntireRange=function() return ipairs(session.combatSources) end}
+paintedRows=nil; session.combatSources=initialSources; timerText=nil
+lines=R.BuildReport(window,3)
+check(lines[1]:find('(2:05)',1,true),'history metadata supplies duration if the native timer is hidden')
+timerText='[01:05]'
 sessionType=1; sessionID=nil; meterType=1; lines=R.BuildReport(window,3)
 check(lines[2]=='1. Alice-Realm - 5.0k DPS','DPS mode reports native per-second value as primary')
 meterType=2; lines=R.BuildReport(window,3)

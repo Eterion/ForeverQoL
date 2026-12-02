@@ -80,12 +80,36 @@ local function Build(window, count)
     local meterType, sessionType, sessionID = window:GetDamageMeterType(), window:GetSessionType(), window:GetSessionID()
     if not Number(meterType) or (sessionType ~= nil and not Number(sessionType)) or
         (sessionID ~= nil and not Number(sessionID)) then return nil, 'Meter selection is unavailable.' end
-    local session
-    if sessionType ~= nil then session = C_DamageMeter.GetCombatSessionFromType(sessionType, meterType)
-    elseif sessionID ~= nil then session = C_DamageMeter.GetCombatSessionFromID(sessionID, meterType) end
-    if not Plain(session, 'table') or not Plain(session.combatSources, 'table') then
+    -- Snapshot the provider already bound to this window. A separate session
+    -- query can disagree with the rows currently painted during history changes.
+    local scrollBox = window:GetScrollBox()
+    local provider = scrollBox and scrollBox:GetDataProvider()
+    if not provider then
         return nil, 'Meter data is unavailable or restricted. Try again after combat.'
     end
+    count = Number(count) and math.min(MAX_ROWS, math.max(1, math.floor(count))) or 5
+    local sources = {}
+    for index, source in provider:EnumerateEntireRange() do
+        if index > count then break end
+        if not Plain(source, 'table') or not Text(source.name) or not Number(source.totalAmount) or
+            not (Plain(source.amountPerSecond, 'nil') or Number(source.amountPerSecond)) then
+            return nil, 'Meter names or numbers are restricted. Try again after combat.'
+        end
+        sources[index] = {name=source.name, totalAmount=source.totalAmount, amountPerSecond=source.amountPerSecond}
+    end
+    local consistent = true
+    scrollBox:ForEachFrame(function(frame)
+        if not Number(frame.index) then consistent = false; return end
+        local source = sources[frame.index]
+        if source and (not Plain(frame.sourceName, 'string') or not Number(frame.value) or
+            not (Plain(frame.valuePerSecond, 'nil') or Number(frame.valuePerSecond))) then
+            consistent = false
+        elseif source and (source.name ~= frame.sourceName or source.totalAmount ~= frame.value or
+            source.amountPerSecond ~= frame.valuePerSecond) then
+            consistent = false
+        end
+    end)
+    if not consistent then return nil, 'The meter rows are still updating. Reselect the fight and try again.' end
     local suffix = ({
         [Enum.DamageMeterType.DamageDone]='DAMAGE_DONE', [Enum.DamageMeterType.Dps]='DPS',
         [Enum.DamageMeterType.HealingDone]='HEALING_DONE', [Enum.DamageMeterType.Hps]='HPS',
@@ -98,26 +122,28 @@ local function Build(window, count)
     local label = Text(_G['DAMAGE_METER_TYPE_' .. suffix]) or suffix:gsub('_', ' ')
     local segment = sessionType == Enum.DamageMeterSessionType.Overall and 'Overall' or 'Current fight'
     if sessionType == Enum.DamageMeterSessionType.Expired then segment = 'Last fight' end
-    local duration = session.durationSeconds
-    if sessionID ~= nil then
+    local duration
+    if sessionType == nil and sessionID ~= nil then
         segment = 'Fight ' .. sessionID
         for _, available in ipairs(C_DamageMeter.GetAvailableCombatSessions()) do
             if Plain(available, 'table') and Number(available.sessionID) and available.sessionID == sessionID then
                 segment = Text(available.name, 100) or segment
-                duration = available.durationSeconds or duration
+                duration = available.durationSeconds
                 break
             end
         end
     end
-    local timing = Number(duration) and (' (%d:%02d)'):format(math.floor(duration / 60), math.floor(duration % 60)) or ''
+    local timer = window:GetSessionTimerFontString()
+    local timerText = timer and Text(timer:GetText())
+    local clock = timerText and timerText:match('^%s*%[%s*([%d:]+)%s*%]%s*$')
+    local timing = clock and (' (' .. clock:gsub('^0+(%d+:)', '%1') .. ')') or
+        (Number(duration) and (' (%d:%02d)'):format(math.floor(duration / 60), math.floor(duration % 60)) or '')
     local lines = {Text(('[ForeverQoL] %s - %s%s'):format(label, segment, timing), MAX_BYTES)}
     local perSecond = meterType == Enum.DamageMeterType.Dps or meterType == Enum.DamageMeterType.Hps
     local healing = meterType == Enum.DamageMeterType.HealingDone or meterType == Enum.DamageMeterType.Hps or meterType == Enum.DamageMeterType.Absorbs
     local counts = meterType == Enum.DamageMeterType.Interrupts or meterType == Enum.DamageMeterType.Dispels or meterType == Enum.DamageMeterType.Deaths
-    count = Number(count) and math.min(MAX_ROWS, math.max(1, math.floor(count))) or 5
-    -- Preserve the order supplied to Blizzard's own meter; never sort secrets.
-    for index, source in ipairs(session.combatSources) do
-        if index > count then break end
+    -- Preserve the order in Blizzard's bound provider; never sort secrets.
+    for index, source in ipairs(sources) do
         if not Plain(source, 'table') or not Text(source.name) or not Number(source.totalAmount) or
             (perSecond and not Number(source.amountPerSecond)) then
             return nil, 'Meter names or numbers are restricted. Try again after combat.'
