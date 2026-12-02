@@ -276,42 +276,75 @@ function R.Open(window, channel, target)
     dialog.Edit:SetFocus(); dialog.Edit:HighlightText()
 end
 
-function R.InstallHooks()
-    if hooked or not Menu or not Menu.ModifyMenu then return end
-    hooked = true
-    Menu.ModifyMenu('MENU_DAMAGE_METER_WINDOW_SETTINGS', function(owner, root)
-        local window = owner and owner:GetParent()
-        if not window or not window.GetDamageMeterType or not window.GetSessionID then return end
-        root:CreateDivider()
-        local report = root:CreateButton('Report to chat...')
-        report:SetEnabled(not Blocked())
-        report:CreateTitle('Report rows')
-        for _, option in ipairs({{3,'Top 3'}, {5,'Top 5'}, {10,'Top 10'}, {MAX_ROWS,'All (up to 40)'}}) do
-            local count, label = option[1], option[2]
-            report:CreateRadio(label, function() return R.rows == count end, function()
-                R.rows = count; ForeverQoLDB.damageReportRows = count
-            end)
+local function ReportMenu(window, report)
+    report:CreateTitle('Report to chat')
+    report:CreateTitle('Report rows')
+    for _, option in ipairs({{3,'Top 3'}, {5,'Top 5'}, {10,'Top 10'}, {MAX_ROWS,'All (up to 40)'}}) do
+        local count, label = option[1], option[2]
+        report:CreateRadio(label, function() return R.rows == count end, function()
+            R.rows = count; ForeverQoLDB.damageReportRows = count
+        end)
+    end
+    report:CreateDivider()
+    report:CreateButton('Preview / copy', function() R.Open(window) end)
+    report:CreateButton('Say (/say)', function() R.Open(window, 'SAY') end)
+    local instance = IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
+    local party = report:CreateButton('Party', function() R.Open(window, instance and 'INSTANCE_CHAT' or 'PARTY') end)
+    party:SetEnabled(IsInGroup() and not IsInRaid())
+    local raid = report:CreateButton('Raid', function() R.Open(window, instance and 'INSTANCE_CHAT' or 'RAID') end)
+    raid:SetEnabled(IsInRaid())
+    local guild = report:CreateButton('Guild', function() R.Open(window, 'GUILD') end)
+    guild:SetEnabled(IsInGuild())
+    local whisper = report:CreateButton('Whisper group member')
+    if not Blocked() then
+        local members = R.GetMembers()
+        whisper:SetEnabled(#members > 0)
+        for _, member in ipairs(members) do
+            local name = member.name
+            whisper:CreateButton(name, function() R.Open(window, 'WHISPER', name) end)
         end
-        report:CreateDivider()
-        report:CreateButton('Preview / copy', function() R.Open(window) end)
-        report:CreateButton('Say (/say)', function() R.Open(window, 'SAY') end)
-        local instance = IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
-        local party = report:CreateButton('Party', function() R.Open(window, instance and 'INSTANCE_CHAT' or 'PARTY') end)
-        party:SetEnabled(IsInGroup() and not IsInRaid())
-        local raid = report:CreateButton('Raid', function() R.Open(window, instance and 'INSTANCE_CHAT' or 'RAID') end)
-        raid:SetEnabled(IsInRaid())
-        local guild = report:CreateButton('Guild', function() R.Open(window, 'GUILD') end)
-        guild:SetEnabled(IsInGuild())
-        local whisper = report:CreateButton('Whisper group member')
-        if not Blocked() then
-            local members = R.GetMembers()
-            whisper:SetEnabled(#members > 0)
-            for _, member in ipairs(members) do
-                local name = member.name
-                whisper:CreateButton(name, function() R.Open(window, 'WHISPER', name) end)
-            end
-        else whisper:SetEnabled(false) end
+    else whisper:SetEnabled(false) end
+end
+
+function R.AttachButton(window)
+    if InCombatLockdown() or not window or window.ForeverQoLReportButton or not window.SessionDropdown or
+        not window.DamageMeterTypeDropdown or not window.DamageMeterTypeDropdown.TypeName then return end
+    local button = CreateFrame('Button', nil, window)
+    window.ForeverQoLReportButton = button
+    button:SetSize(22, 22)
+    button:SetPoint('RIGHT', window.SessionDropdown, 'LEFT', -2, 0)
+    button:SetNormalTexture('Interface\\ChatFrame\\UI-ChatIcon-Chat-Up')
+    button:SetPushedTexture('Interface\\ChatFrame\\UI-ChatIcon-Chat-Down')
+    button:SetHighlightTexture('Interface\\Buttons\\UI-Common-MouseHilight', 'ADD')
+    -- Reserve header space without shifting the native segment/settings buttons.
+    window.DamageMeterTypeDropdown.TypeName:SetPoint('RIGHT', button, 'LEFT', -5, 0)
+    button:SetScript('OnEnter', function(self)
+        GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
+        GameTooltip:SetText('Report to chat')
+        GameTooltip:Show()
     end)
+    button:SetScript('OnLeave', function() GameTooltip:Hide() end)
+    button:SetScript('OnClick', function(self)
+        local reason = Blocked()
+        if reason then F.Print(reason); return end
+        if window:IsEditing() or window:IsNonInteractive() then return end
+        MenuUtil.CreateContextMenu(self, function(_, root) ReportMenu(window, root) end)
+    end)
+    local function UpdateMouse() button:EnableMouse(not window:IsNonInteractive()) end
+    hooksecurefunc(window, 'SetNonInteractive', UpdateMouse)
+    UpdateMouse()
+    button:Show()
+end
+
+function R.InstallHooks()
+    if not DamageMeter or not DamageMeter.SetupSessionWindow or not MenuUtil or not MenuUtil.CreateContextMenu then return end
+    if not hooked then
+        hooked = true
+        hooksecurefunc(DamageMeter, 'SetupSessionWindow', function(_, _, windowData)
+            R.AttachButton(windowData.sessionWindow)
+        end)
+    end
+    if DamageMeter.windowDataList then DamageMeter:ForEachSessionWindow(R.AttachButton) end
 end
 function R.Initialize()
     local rows = ForeverQoLDB.damageReportRows
@@ -319,9 +352,9 @@ function R.Initialize()
     R.InstallHooks()
 end
 local events = CreateFrame('Frame')
-for _, event in ipairs({'ADDON_LOADED','PLAYER_REGEN_DISABLED','PLAYER_GUILD_UPDATE','ADDON_ACTION_BLOCKED','ADDON_ACTION_FORBIDDEN','UI_ERROR_MESSAGE'}) do events:RegisterEvent(event) end
+for _, event in ipairs({'ADDON_LOADED','PLAYER_REGEN_ENABLED','PLAYER_REGEN_DISABLED','PLAYER_GUILD_UPDATE','ADDON_ACTION_BLOCKED','ADDON_ACTION_FORBIDDEN','UI_ERROR_MESSAGE'}) do events:RegisterEvent(event) end
 events:SetScript('OnEvent', function(_, event, first, second)
-    if event == 'ADDON_LOADED' then R.InstallHooks()
+    if event == 'ADDON_LOADED' or event == 'PLAYER_REGEN_ENABLED' then R.InstallHooks()
     elseif event == 'PLAYER_REGEN_DISABLED' then
         R.Cancel('Report stopped: combat started.')
         if dialog then dialog.manual = nil; dialog.Send:Disable() end

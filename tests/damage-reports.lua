@@ -25,6 +25,10 @@ local function Widget()
     function w:SetWidth(x) self.width=x end
     function w:SetHeight(y) self.height=y end
     function w:SetPoint(...) self.point={...} end
+    function w:SetNormalTexture(t) self.normal=t end
+    function w:SetPushedTexture(t) self.pushed=t end
+    function w:SetHighlightTexture(t) self.highlight=t end
+    function w:EnableMouse(v) self.mouseEnabled=v end
     function w:SetFrameStrata(s) self.strata=s end
     function w:SetText(t) self.text=t; if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self) end end
     function w:SetEnabled(v) self.enabled=v end
@@ -82,7 +86,11 @@ local window={
     GetSessionType=function() return sessionType end, GetSessionID=function() return sessionID end,
     SetScript=function() error('must not replace native scripts') end,
     SetPoint=function() error('must not move native meter') end,
+    IsNonInteractive=function(self) return self.nonInteractive or false end,
+    SetNonInteractive=function(self,value) self.nonInteractive=value end,
 }
+window.SessionDropdown={SetPoint=function() error('must not move native segment button') end}
+window.DamageMeterTypeDropdown={TypeName=Widget()}
 local paintedRows, timerText
 local provider={EnumerateEntireRange=function() return ipairs(session.combatSources) end}
 local scrollBox={
@@ -96,16 +104,36 @@ local scrollBox={
 window.GetScrollBox=function() return scrollBox end
 window.GetSessionTimerFontString=function() return {GetText=function() return timerText end} end
 timerText='[01:05]'
-ForeverQoLDB={}; Menu={}
+ForeverQoLDB={}; Menu={ModifyMenu=function() error('must not add reports to settings') end}
 local F={Print=function(message) messages[#messages+1]=message end}
 assert(loadfile(root..'/addon/ForeverQoL/DamageReports.lua'))('ForeverQoL',F)
 local R=F.DamageReports
 R.Initialize()
-local menuCallback,hookCount
+local menuCallback,hookCount, menuOwner
 hookCount=0
-Menu.ModifyMenu=function(tag,callback) check(tag=='MENU_DAMAGE_METER_WINDOW_SETTINGS','extends only native meter menu'); menuCallback=callback; hookCount=hookCount+1 end
+hooksecurefunc=function(owner,method,hook)
+    if method=='SetupSessionWindow' then hookCount=hookCount+1 end
+    local original=owner[method]
+    owner[method]=function(...) original(...); hook(...) end
+end
+DamageMeter={windowDataList={{sessionWindow=window}},SetupSessionWindow=function() end,
+    ForEachSessionWindow=function(self,callback)
+        for _,data in ipairs(self.windowDataList) do callback(data.sessionWindow) end
+    end,
+}
+MenuUtil={CreateContextMenu=function(owner,callback) menuOwner=owner; menuCallback=callback end}
 R.InstallHooks(); R.InstallHooks()
-check(hookCount==1,'retries late menu API once without duplicate hooks')
+local reportButton=window.ForeverQoLReportButton
+check(hookCount==1 and reportButton,'late meter loading installs one setup hook and one button')
+check(reportButton.point[1]=='RIGHT' and reportButton.point[2]==window.SessionDropdown and reportButton.point[3]=='LEFT',
+    'report button sits immediately left of segment selection')
+check(window.DamageMeterTypeDropdown.TypeName.point[2]==reportButton,'statistic label reserves space for the report button')
+local sameButton=window.ForeverQoLReportButton
+R.InstallHooks(); check(window.ForeverQoLReportButton==sameButton,'repeated addon events do not duplicate controls')
+window:SetNonInteractive(true); check(not reportButton.mouseEnabled,'click-through mode also disables the report button')
+window:SetNonInteractive(false); check(reportButton.mouseEnabled,'interactive mode restores the report button')
+reportButton.scripts.OnClick(reportButton)
+check(menuOwner==reportButton and menuCallback,'report button opens its own context menu')
 local lines,reason=R.BuildReport(window,3)
 check(lines and #lines==4 and lines[1]:find('Damage Done - Current fight (1:05)',1,true),'report reflects selected statistic and current duration')
 check(lines[2]=='1. Alice-Realm - 250.0k (5.0k DPS)','damage row includes native total and rate')
@@ -240,8 +268,8 @@ local function Find(node,label)
     if node.label==label then return node end
     for _,child in ipairs(node.children) do local found=Find(child,label); if found then return found end end
 end
-local menu=Node('root'); menuCallback({GetParent=function() return window end},menu)
-check(Find(menu,'Report to chat...').enabled and Find(menu,'Party').enabled,'native menu gains reporting submenu and available party destination')
+local menu=Node('root'); menuCallback(reportButton,menu)
+check(Find(menu,'Party').enabled and Find(menu,'Preview / copy'),'report button menu directly offers destinations and preview')
 Find(menu,'Top 10').click()
 check(R.rows==10 and ForeverQoLDB.damageReportRows==10,'row choice is saved')
 Find(menu,'Preview / copy').click()
@@ -268,7 +296,22 @@ check(Find(menu,'Raid').enabled and not Find(menu,'Party').enabled,'raid menu of
 Find(menu,'Raid').click(); sent={}; preview.Send.scripts.OnClick(); drain()
 check(#sent==4 and sent[1].channel=='RAID','raid report submits separate header and player rows')
 raid=false; preview:Hide()
-combat=true; menu=Node('root'); menuCallback({GetParent=function() return window end},menu)
-check(not Find(menu,'Report to chat...').enabled,'report menu disabled during combat')
-combat=false
+combat=true; menuCallback=nil; reportButton.scripts.OnClick(reportButton)
+check(not menuCallback,'report button does not open its menu during combat')
+local secondary={}
+for key,value in pairs(window) do secondary[key]=value end
+secondary.ForeverQoLReportButton=nil
+secondary.SessionDropdown={}; secondary.DamageMeterTypeDropdown={TypeName=Widget()}
+DamageMeter.windowDataList[2]={sessionWindow=secondary}
+DamageMeter:SetupSessionWindow(2,DamageMeter.windowDataList[2])
+check(not secondary.ForeverQoLReportButton,'native windows created in combat defer new controls')
+combat=false; eventFrame.scripts.OnEvent(nil,'PLAYER_REGEN_ENABLED')
+check(secondary.ForeverQoLReportButton and secondary.ForeverQoLReportButton~=reportButton,'secondary windows receive their own button after combat')
+local originalOpen=R.Open; local openedWindow
+R.Open=function(w) openedWindow=w end
+secondary.ForeverQoLReportButton.scripts.OnClick(secondary.ForeverQoLReportButton)
+menu=Node('root'); menuCallback(secondary.ForeverQoLReportButton,menu)
+Find(menu,'Preview / copy').click()
+check(openedWindow==secondary,'secondary report menu uses its own meter window')
+R.Open=originalOpen
 print(string.format('Passed %d damage-report checks.',checks))
