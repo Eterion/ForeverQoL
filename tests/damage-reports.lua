@@ -2,6 +2,7 @@ local root = assert(arg[1])
 local checks, timers, sent, messages, now = 0, {}, {}, {}, 0
 local combat, lockdown, grouped, raid, guild, instance = false, false, true, false, true, false
 local sessionType, sessionID, meterType, calls = 1, nil, 0, {}
+local menuCallback,hookCount, menuOwner
 local secret = setmetatable({}, {__tostring=function() error('secret formatted') end})
 issecretvalue=function(value) return rawequal(value,secret) end
 Enum={DamageMeterType={},DamageMeterSessionType={Overall=0,Current=1,Expired=2},AddOnRestrictionType={Chat=5}}
@@ -21,6 +22,11 @@ local function Widget()
     local w={scripts={},shown=false}
     function w:RegisterEvent() end
     function w:SetScript(name,fn) self.scripts[name]=fn end
+    function w:HookScript(name,fn) self.scripts[name]=fn end
+    function w:ClearAllPoints() self.point=nil end
+    function w:OverrideText(text) self.Text:SetText(text) end
+    function w:SetupMenu(fn) self.menuGenerator=fn end
+    function w:OpenMenu() menuOwner=self; menuCallback=self.menuGenerator end
     function w:SetSize(x,y) self.width,self.height=x,y end
     function w:SetWidth(x) self.width=x end
     function w:SetHeight(y) self.height=y end
@@ -51,6 +57,8 @@ end
 UIParent={}; ChatFontNormal={}
 CreateFrame=function(_,name,parent,template)
     local w=Widget()
+    w.template=template
+    if template=='WowStyle2DropdownTemplate' then w.Text=Widget() end
     if not name and not parent and not template then eventFrame=w end
     if name=='ForeverQoLDamageReportPreview' then preview=w; w.TitleText=Widget() end
     return w
@@ -109,7 +117,6 @@ local F={Print=function(message) messages[#messages+1]=message end}
 assert(loadfile(root..'/addon/ForeverQoL/DamageReports.lua'))('ForeverQoL',F)
 local R=F.DamageReports
 R.Initialize()
-local menuCallback,hookCount, menuOwner
 hookCount=0
 hooksecurefunc=function(owner,method,hook)
     if method=='SetupSessionWindow' then hookCount=hookCount+1 end
@@ -132,7 +139,7 @@ local sameButton=window.ForeverQoLReportButton
 R.InstallHooks(); check(window.ForeverQoLReportButton==sameButton,'repeated addon events do not duplicate controls')
 window:SetNonInteractive(true); check(not reportButton.mouseEnabled,'click-through mode also disables the report button')
 window:SetNonInteractive(false); check(reportButton.mouseEnabled,'interactive mode restores the report button')
-reportButton.scripts.OnClick(reportButton)
+reportButton:OpenMenu()
 check(menuOwner==reportButton and menuCallback,'report button opens its own context menu')
 local lines,reason=R.BuildReport(window,3)
 check(lines and #lines==4 and lines[1]:find('Damage Done - Current fight (1:05)',1,true),'report reflects selected statistic and current duration')
@@ -259,7 +266,7 @@ local function Node(label)
     local node={label=label,children={}}
     function node:CreateButton(text,fn) local child=Node(text); child.click=fn; self.children[#self.children+1]=child; return child end
     function node:CreateRadio(text,selected,fn) local child=self:CreateButton(text,fn); child.selected=selected; return child end
-    function node:CreateTitle() end
+    function node:CreateTitle(text) self.children[#self.children+1]=Node(text) end
     function node:CreateDivider() end
     function node:SetEnabled(value) self.enabled=value end
     return node
@@ -296,8 +303,8 @@ check(Find(menu,'Raid').enabled and not Find(menu,'Party').enabled,'raid menu of
 Find(menu,'Raid').click(); sent={}; preview.Send.scripts.OnClick(); drain()
 check(#sent==4 and sent[1].channel=='RAID','raid report submits separate header and player rows')
 raid=false; preview:Hide()
-combat=true; menuCallback=nil; reportButton.scripts.OnClick(reportButton)
-check(not menuCallback,'report button does not open its menu during combat')
+combat=true; reportButton:OpenMenu(); menu=Node('root'); menuCallback(reportButton,menu)
+check(not Find(menu,'Preview / copy') and Find(menu,'Reports are available after combat.'),'report menu offers no actions during combat')
 local secondary={}
 for key,value in pairs(window) do secondary[key]=value end
 secondary.ForeverQoLReportButton=nil
@@ -309,7 +316,7 @@ combat=false; eventFrame.scripts.OnEvent(nil,'PLAYER_REGEN_ENABLED')
 check(secondary.ForeverQoLReportButton and secondary.ForeverQoLReportButton~=reportButton,'secondary windows receive their own button after combat')
 local originalOpen=R.Open; local openedWindow
 R.Open=function(w) openedWindow=w end
-secondary.ForeverQoLReportButton.scripts.OnClick(secondary.ForeverQoLReportButton)
+secondary.ForeverQoLReportButton:OpenMenu()
 menu=Node('root'); menuCallback(secondary.ForeverQoLReportButton,menu)
 Find(menu,'Preview / copy').click()
 check(openedWindow==secondary,'secondary report menu uses its own meter window')

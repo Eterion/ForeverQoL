@@ -278,7 +278,6 @@ end
 
 local function ReportMenu(window, report)
     report:CreateTitle('Report to chat')
-    report:CreateTitle('Report rows')
     for _, option in ipairs({{3,'Top 3'}, {5,'Top 5'}, {10,'Top 10'}, {MAX_ROWS,'All (up to 40)'}}) do
         local count, label = option[1], option[2]
         report:CreateRadio(label, function() return R.rows == count end, function()
@@ -309,26 +308,28 @@ end
 function R.AttachButton(window)
     if InCombatLockdown() or not window or window.ForeverQoLReportButton or not window.SessionDropdown or
         not window.DamageMeterTypeDropdown or not window.DamageMeterTypeDropdown.TypeName then return end
-    local button = CreateFrame('Button', nil, window)
+    local button = CreateFrame('DropdownButton', nil, window, 'WowStyle2DropdownTemplate')
     window.ForeverQoLReportButton = button
-    button:SetSize(22, 22)
-    button:SetPoint('RIGHT', window.SessionDropdown, 'LEFT', -2, 0)
-    button:SetNormalTexture('Interface\\ChatFrame\\UI-ChatIcon-Chat-Up')
-    button:SetPushedTexture('Interface\\ChatFrame\\UI-ChatIcon-Chat-Down')
-    button:SetHighlightTexture('Interface\\Buttons\\UI-Common-MouseHilight', 'ADD')
+    -- Match the segment selector's compact native dropdown and its state art.
+    button:SetSize(18, 18)
+    button:SetPoint('RIGHT', window.SessionDropdown, 'LEFT', -4, 0)
+    button.Text:ClearAllPoints()
+    button.Text:SetPoint('CENTER')
+    button.Text:SetSize(14, 14)
+    button:OverrideText('|TInterface\\ChatFrame\\UI-ChatIcon-ArmoryChat:14:14:0:0:16:16:0:16:0:16:255:209:0|t')
     -- Reserve header space without shifting the native segment/settings buttons.
     window.DamageMeterTypeDropdown.TypeName:SetPoint('RIGHT', button, 'LEFT', -5, 0)
-    button:SetScript('OnEnter', function(self)
+    button:HookScript('OnEnter', function(self)
         GameTooltip:SetOwner(self, 'ANCHOR_BOTTOM')
         GameTooltip:SetText('Report to chat')
         GameTooltip:Show()
     end)
-    button:SetScript('OnLeave', function() GameTooltip:Hide() end)
-    button:SetScript('OnClick', function(self)
+    button:HookScript('OnLeave', function() GameTooltip:Hide() end)
+    button:SetupMenu(function(_, root)
         local reason = Blocked()
-        if reason then F.Print(reason); return end
+        if reason then root:CreateTitle(reason); return end
         if window:IsEditing() or window:IsNonInteractive() then return end
-        MenuUtil.CreateContextMenu(self, function(_, root) ReportMenu(window, root) end)
+        ReportMenu(window, root)
     end)
     local function UpdateMouse() button:EnableMouse(not window:IsNonInteractive()) end
     hooksecurefunc(window, 'SetNonInteractive', UpdateMouse)
@@ -337,7 +338,7 @@ function R.AttachButton(window)
 end
 
 function R.InstallHooks()
-    if not DamageMeter or not DamageMeter.SetupSessionWindow or not MenuUtil or not MenuUtil.CreateContextMenu then return end
+    if not DamageMeter or not DamageMeter.SetupSessionWindow then return end
     if not hooked then
         hooked = true
         hooksecurefunc(DamageMeter, 'SetupSessionWindow', function(_, _, windowData)
