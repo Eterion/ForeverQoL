@@ -312,7 +312,12 @@ function R.AttachButton(window)
     window.ForeverQoLReportButton = button
     -- Match the segment selector's compact native dropdown and its state art.
     button:SetSize(18, 18)
-    button:SetPoint('RIGHT', window.SessionDropdown, 'LEFT', -4, 0)
+    -- Native settings has a 27px box around an 18px face. Match its visible
+    -- spacing: 2px anchor gap plus half that 9px difference.
+    button:SetPoint('RIGHT', window.SessionDropdown, 'LEFT', -6.5, 0)
+    -- Keep the compact button art, but use the meter settings menu's insets
+    -- and child padding rather than the style-2 menu's minimal padding.
+    button.menuMixin = MenuVariants.GetDefaultMenuMixin()
     button.Text:ClearAllPoints()
     button.Text:SetPoint('CENTER')
     button.Text:SetSize(14, 14)

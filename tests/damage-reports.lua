@@ -113,6 +113,7 @@ window.GetScrollBox=function() return scrollBox end
 window.GetSessionTimerFontString=function() return {GetText=function() return timerText end} end
 timerText='[01:05]'
 ForeverQoLDB={}; Menu={ModifyMenu=function() error('must not add reports to settings') end}
+MenuVariants={GetDefaultMenuMixin=function() return {} end}
 local F={Print=function(message) messages[#messages+1]=message end}
 assert(loadfile(root..'/addon/ForeverQoL/DamageReports.lua'))('ForeverQoL',F)
 local R=F.DamageReports
