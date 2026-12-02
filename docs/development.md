@@ -1,5 +1,15 @@
 # Development
 
+## Damage meter reports
+
+Open a Blizzard damage meter's settings menu and choose **Report to chat...**. Select Top 3/5/10 or All (up to 40), then a destination. Preview/copy sends nothing. A destination opens a report preview; **Send report** submits its header and rows as separate messages, spaced 0.8 seconds apart. **Stop**, closing the preview, combat, a changed group or chat restriction cancels the remaining lines. Say uses **Send next line to Say**, one line per click, to keep sends tied to user input. The preview is a copyable, read-only snapshot of that window's selected statistic and combat session.
+
+The module uses `Menu.ModifyMenu` for `MENU_DAMAGE_METER_WINDOW_SETTINGS`; it does not replace native scripts, reposition meter controls or write panel attributes. It reads `C_DamageMeter.GetCombatSessionFromType/ID`, preserving the native source order. Names and values must be non-secret before formatting. DPS/HPS use the API's native per-second values; count modes omit rates. Historical fight names/durations come from the available-session list. Output strips markup/control characters and stays under 240 UTF-8 bytes per message. Party/raid/whisper destinations are revalidated before every line; instance groups use `INSTANCE_CHAT`. Whisper choices are current online group members. Blocked send attempts and reported chat throttle/restriction errors stop the job instead of retrying automatically.
+
+Offline tests cover session/type selection, secret values, Unicode/markup, report snapshots, row limits, menu/recipient choices, paced sending, cancellation, blocked actions and manual Say. They do not prove live chat delivery, realm restrictions, UI rendering or taint safety. No live chat messages are sent during tests. In-game verification should check the native menu in multiple meter windows, group/guild/whisper routes, Say clicks, combat interruption, long names and `/fql errors` after a clean reload.
+
+## Tools
+
 - `./tools/test.ps1` runs Lua regression tests, syntax checks, and TOC validation. Supply `-LuaPath` or `FOREVERQOL_LUA` if Lua is not on PATH. Locally the sibling QuestsStarts Lua runtime is also recognized.
 - `./tools/deploy.ps1` installs and verifies a numbered development build in `C:\Games\World of Warcraft\_forever_\Interface\AddOns\ForeverQoL`. Use `-AddOnsPath` for another installation or a deploy rehearsal. The source TOC stays at the public version baseline.
 - `./tools/package.ps1` validates and creates `dist/vVERSION/ForeverQoL-VERSION.zip` and `release.json` (Camelot flavor), without local build identifiers.

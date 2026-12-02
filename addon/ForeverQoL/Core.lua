@@ -12,7 +12,7 @@ SlashCmdList.FOREVERQOL = function(command)
         F.Print('Blocked actions since reload: ' .. blockedCount .. (lastBlocked and ('; last: ' .. lastBlocked) or ''))
         return
     end
-    F.Print(F.version .. " — bank transfers, quest-item markers and movable windows enabled. Drag a window title; right-click it to reset.")
+    F.Print(F.version .. " — bank transfers, quest-item markers, movable windows and meter reports. Open a damage meter's settings menu to report.")
 end
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
@@ -32,6 +32,7 @@ events:SetScript("OnEvent", function(_, event, name, action)
             F.InitializeDB()
             F.QuestItems.Initialize()
             F.Windows.Initialize()
+            F.DamageReports.Initialize()
         end
         F.AttachBankControls()
     elseif event == "BANKFRAME_CLOSED" or event == "PLAYER_REGEN_DISABLED" then

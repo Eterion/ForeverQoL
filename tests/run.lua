@@ -354,10 +354,14 @@ BankFrame.BankPanel.height=originalBodyHeight
 C_AddOns = {GetAddOnMetadata = function() return '0.1.0' end}
 F.QuestItems = {Initialize = function() end}
 F.Windows = {Initialize = function() end, InstallHooks = function() end}
+local reportInitialized=0
+F.DamageReports = {Initialize = function() reportInitialized=reportInitialized+1 end}
 SlashCmdList = {}
 assert(loadfile(root .. '/addon/ForeverQoL/Core.lua'))('ForeverQoL', F)
 check(F.version == '0.1.0' and type(SlashCmdList.FOREVERQOL) == 'function', 'public version and slash command')
 check(type(eventFrame.scripts.OnEvent) == 'function', 'event dispatcher loads')
+eventFrame.scripts.OnEvent(nil,'ADDON_LOADED','ForeverQoL')
+check(reportInitialized==1,'core initializes meter reports with saved variables')
 local savedPrint,lastMessage=print,nil
 print=function(message) lastMessage=message end
 eventFrame.scripts.OnEvent(nil,'ADDON_ACTION_BLOCKED','OtherAddon','OtherAction()')

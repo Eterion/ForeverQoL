@@ -10,4 +10,5 @@ Bank.lua
 QuestItemData.lua
 QuestItems.lua
 Windows.lua
+DamageReports.lua
 Core.lua

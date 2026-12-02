@@ -13,6 +13,8 @@ if ($LASTEXITCODE -ne 0) { throw 'ForeverQoL regression tests failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Quest-item regression tests failed.' }
 & $LuaPath (Join-Path $root 'tests/windows.lua') $root
 if ($LASTEXITCODE -ne 0) { throw 'Movable-window regression tests failed.' }
+& $LuaPath (Join-Path $root 'tests/damage-reports.lua') $root
+if ($LASTEXITCODE -ne 0) { throw 'Damage-report regression tests failed.' }
 $addon = Join-Path $root 'addon/ForeverQoL'
 foreach ($file in Get-ChildItem -LiteralPath $addon -Filter '*.lua') {
     $env:FOREVERQOL_PARSE_FILE = $file.FullName
