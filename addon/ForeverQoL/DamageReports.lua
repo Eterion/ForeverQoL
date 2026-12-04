@@ -321,7 +321,7 @@ function R.AttachButton(window)
     button.Text:ClearAllPoints()
     button.Text:SetPoint('CENTER')
     button.Text:SetSize(14, 14)
-    button:OverrideText('|TInterface\\ChatFrame\\UI-ChatIcon-ArmoryChat:14:14:0:0:16:16:0:16:0:16:255:209:0|t')
+    button:OverrideText('|A:friends-icon-battlenet-copy:14:14|a')
     -- Reserve header space without shifting the native segment/settings buttons.
     window.DamageMeterTypeDropdown.TypeName:SetPoint('RIGHT', button, 'LEFT', -5, 0)
     button:HookScript('OnEnter', function(self)
