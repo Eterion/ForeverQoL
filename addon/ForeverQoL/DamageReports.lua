@@ -276,6 +276,17 @@ function R.Open(window, channel, target)
     dialog.Edit:SetFocus(); dialog.Edit:HighlightText()
 end
 
+local function ChatColor(description, channel)
+    description:AddInitializer(function(frame)
+        local color = ChatTypeInfo and ChatTypeInfo[channel]
+        if color and frame.fontString then
+            -- Native menu finalization retains this enabled color and applies
+            -- its standard disabled grey, including when a frame is reused.
+            frame.fontString:SetTextColor(color.r, color.g, color.b)
+        end
+    end)
+end
+
 local function ReportMenu(window, report)
     report:CreateTitle('Report to chat')
     for _, option in ipairs({{3,'Top 3'}, {5,'Top 5'}, {10,'Top 10'}, {MAX_ROWS,'All (up to 40)'}}) do
@@ -286,21 +297,25 @@ local function ReportMenu(window, report)
     end
     report:CreateDivider()
     report:CreateButton('Preview / copy', function() R.Open(window) end)
-    report:CreateButton('Say (/say)', function() R.Open(window, 'SAY') end)
+    ChatColor(report:CreateButton('Say (/say)', function() R.Open(window, 'SAY') end), 'SAY')
     local instance = IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
     local party = report:CreateButton('Party', function() R.Open(window, instance and 'INSTANCE_CHAT' or 'PARTY') end)
     party:SetEnabled(IsInGroup() and not IsInRaid())
+    ChatColor(party, instance and 'INSTANCE_CHAT' or 'PARTY')
     local raid = report:CreateButton('Raid', function() R.Open(window, instance and 'INSTANCE_CHAT' or 'RAID') end)
     raid:SetEnabled(IsInRaid())
+    ChatColor(raid, instance and 'INSTANCE_CHAT' or 'RAID')
     local guild = report:CreateButton('Guild', function() R.Open(window, 'GUILD') end)
     guild:SetEnabled(IsInGuild())
+    ChatColor(guild, 'GUILD')
     local whisper = report:CreateButton('Whisper group member')
+    ChatColor(whisper, 'WHISPER')
     if not Blocked() then
         local members = R.GetMembers()
         whisper:SetEnabled(#members > 0)
         for _, member in ipairs(members) do
             local name = member.name
-            whisper:CreateButton(name, function() R.Open(window, 'WHISPER', name) end)
+            ChatColor(whisper:CreateButton(name, function() R.Open(window, 'WHISPER', name) end), 'WHISPER')
         end
     else whisper:SetEnabled(false) end
 end

@@ -270,6 +270,7 @@ local function Node(label)
     function node:CreateTitle(text) self.children[#self.children+1]=Node(text) end
     function node:CreateDivider() end
     function node:SetEnabled(value) self.enabled=value end
+    function node:AddInitializer(fn) self.initializer=fn end
     return node
 end
 local function Find(node,label)
