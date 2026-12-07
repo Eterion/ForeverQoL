@@ -18,3 +18,13 @@ Reproducible exporter and build instructions are in this repository under
 QuestieDB is a community-maintained reference, not proof of complete Forever
 coverage. The marker reports known quest uses, never a guarantee that an item
 can be discarded or has no non-quest use. This addon does not sell or delete it.
+
+## Boss encounter facts
+
+The boss bar normalizes encounter IDs, localized names and creature/model IDs
+from the installed Spoken Bosses 3.13.2 client-table exports. Their headers credit
+Blizzard client tables (via wago.tools) and the Forever repack world database for
+the creature associations. No Spoken runtime, stories, audio, artwork or dependency
+is bundled. Game portraits are rendered by the native client. Source hashes,
+export procedure, coverage and missing model associations are recorded in
+`docs/boss-bar.md` in the source repository.

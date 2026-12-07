@@ -356,12 +356,20 @@ F.QuestItems = {Initialize = function() end}
 F.Windows = {Initialize = function() end, InstallHooks = function() end}
 local reportInitialized=0
 F.DamageReports = {Initialize = function() reportInitialized=reportInitialized+1 end}
+local bossInitialized,bossCommand=0,nil
+F.InstallBossBar=function()bossInitialized=bossInitialized+1 end
+F.BossBarCommand=function(command)bossCommand=command end
 SlashCmdList = {}
 assert(loadfile(root .. '/addon/ForeverQoL/Core.lua'))('ForeverQoL', F)
 check(F.version == '0.1.0' and type(SlashCmdList.FOREVERQOL) == 'function', 'public version and slash command')
 check(type(eventFrame.scripts.OnEvent) == 'function', 'event dispatcher loads')
 eventFrame.scripts.OnEvent(nil,'ADDON_LOADED','ForeverQoL')
 check(reportInitialized==1,'core initializes meter reports with saved variables')
+check(bossInitialized==1,'core initializes dungeon bosses after saved variables')
+SlashCmdList.FOREVERQOL(' bosses preview ')
+check(bossCommand=='preview','slash command routes normalized boss preview to the independent module')
+SlashCmdList.FOREVERQOL('bosses off')
+check(bossCommand=='off','slash command routes boss visibility settings')
 local savedPrint,lastMessage=print,nil
 print=function(message) lastMessage=message end
 eventFrame.scripts.OnEvent(nil,'ADDON_ACTION_BLOCKED','OtherAddon','OtherAction()')

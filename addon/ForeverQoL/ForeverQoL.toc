@@ -5,10 +5,14 @@
 ## Category: Bags & Inventory
 ## X-GitHub: https://github.com/Eterion/ForeverQoL
 ## SavedVariables: ForeverQoLDB
+## SavedVariablesPerCharacter: ForeverQoLBossState
 Filters.lua
 Bank.lua
 QuestItemData.lua
 QuestItems.lua
 Windows.lua
 DamageReports.lua
+BossData.lua
+BossTracker.lua
+BossBar.lua
 Core.lua

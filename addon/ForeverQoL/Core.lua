@@ -8,11 +8,16 @@ SLASH_FOREVERQOL1 = "/fql"
 SLASH_FOREVERQOL2 = "/foreverqol"
 local blockedCount, lastBlocked = 0, nil
 SlashCmdList.FOREVERQOL = function(command)
+    command=(command or ''):lower():match('^%s*(.-)%s*$')
+    if command=='bosses' or command:match('^bosses%s') then
+        F.BossBarCommand(command:match('^bosses%s+(.*)$') or '')
+        return
+    end
     if command == 'errors' then
         F.Print('Blocked actions since reload: ' .. blockedCount .. (lastBlocked and ('; last: ' .. lastBlocked) or ''))
         return
     end
-    F.Print(F.version .. " — bank transfers, quest-item markers, movable windows and meter reports. Open a damage meter's settings menu to report.")
+    F.Print(F.version .. " — bank transfers, quest-item markers, movable windows, meter reports and dungeon bosses. Open a damage meter's settings menu to report.")
 end
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
@@ -33,6 +38,7 @@ events:SetScript("OnEvent", function(_, event, name, action)
             F.QuestItems.Initialize()
             F.Windows.Initialize()
             F.DamageReports.Initialize()
+            F.InstallBossBar()
         end
         F.AttachBankControls()
     elseif event == "BANKFRAME_CLOSED" or event == "PLAYER_REGEN_DISABLED" then
