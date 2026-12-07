@@ -43,6 +43,9 @@ local function Widget()
     function w:Hide() self.shown=false; if self.scripts.OnHide then self.scripts.OnHide() end end
     function w:IsShown() return self.shown end
     function w:CreateFontString() return Widget() end
+    function w:CreateTexture() return Widget() end
+    function w:SetAtlas(atlas) self.atlas=atlas end
+    function w:SetDisplacedRegions(x,y,region) self.displacedRegion=region end
     function w:SetScrollChild(child) self.child=child end
     function w:UpdateScrollChildRect() end
     function w:GetNumLines() local _,count=(self.text or ''):gsub('\n',''); return count+1 end

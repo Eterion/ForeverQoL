@@ -333,10 +333,16 @@ function R.AttachButton(window)
     -- Keep the compact button art, but use the meter settings menu's insets
     -- and child padding rather than the style-2 menu's minimal padding.
     button.menuMixin = MenuVariants.GetDefaultMenuMixin()
-    button.Text:ClearAllPoints()
-    button.Text:SetPoint('CENTER')
-    button.Text:SetSize(14, 14)
-    button:OverrideText('|A:friends-icon-battlenet-copy:14:14|a')
+    -- Inline atlas markup in the compact text label can truncate to "...".
+    -- Render a texture independently of font metrics and menu selection text.
+    button:OverrideText('')
+    button.Text:Hide()
+    local icon = button:CreateTexture(nil, 'OVERLAY')
+    icon:SetSize(14, 14)
+    icon:SetPoint('CENTER')
+    icon:SetAtlas('friends-icon-battlenet-copy')
+    button.ReportIcon = icon
+    button:SetDisplacedRegions(2, -1, icon)
     -- Reserve header space without shifting the native segment/settings buttons.
     window.DamageMeterTypeDropdown.TypeName:SetPoint('RIGHT', button, 'LEFT', -5, 0)
     button:HookScript('OnEnter', function(self)
