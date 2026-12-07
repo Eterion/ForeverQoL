@@ -1,7 +1,7 @@
 # Dungeon boss bar
 
 Inside a supported five-player dungeon, a top-centered strip shows its encounter
-roster before the first pull. Compact 34px circular portraits use native creature display IDs
+roster before the first pull. The strip has no rectangular background or border. Compact 34px circular portraits use native creature display IDs
 and Blizzard portrait masks/borders. Defeated portraits become desaturated and dim
 with a prominent white skull, red cross badge and red rim; an active encounter gets a warmer border. Hover shows the
 localized name, dungeon, encounter number, status, and creature level/type when

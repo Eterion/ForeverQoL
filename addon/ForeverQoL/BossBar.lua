@@ -210,11 +210,8 @@ function F.InstallBossBar()
     if type(ForeverQoLBossState)~='table' then ForeverQoLBossState={} end
     if type(ForeverQoLDB.bossBar)~='boolean' then ForeverQoLDB.bossBar=true end
     tracker=F.NewBossTracker(ForeverQoLBossState,function()return GetServerTime()end,GetLocale())
-    bar=CreateFrame('Frame','ForeverQoLBossBar',UIParent,'BackdropTemplate')
+    bar=CreateFrame('Frame','ForeverQoLBossBar',UIParent)
     bar:SetPoint('TOP',UIParent,'TOP',0,-22);bar:SetFrameStrata('LOW');bar:SetClampedToScreen(true)
-    bar:SetBackdrop({bgFile='Interface\\Tooltips\\UI-Tooltip-Background',edgeFile='Interface\\Tooltips\\UI-Tooltip-Border',
-        tile=true,tileSize=16,edgeSize=12,insets={left=3,right=3,top=3,bottom=3}})
-    bar:SetBackdropColor(.045,.037,.025,.86);bar:SetBackdropBorderColor(.5,.4,.24,.8)
     bar.title=bar:CreateFontString(nil,'OVERLAY','GameFontNormalSmall');bar.title:SetPoint('TOP',0,-7)
     tooltip=CreateFrame('GameTooltip','ForeverQoLBossTooltip',UIParent,'GameTooltipTemplate')
     bar:Hide()
