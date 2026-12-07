@@ -217,7 +217,9 @@ function R.Start(lines, channel, target)
     local function Next()
         if R.active ~= job then return end
         if not Dispatch(job) then return end
-        if job.index > #job.lines then R.active = nil else C_Timer.After(0.8, Next) end
+        -- Yield between lines so cancellation/restrictions can still stop the
+        -- report, without adding a visible pause to every chat message.
+        if job.index > #job.lines then R.active = nil else C_Timer.After(0, Next) end
     end
     Next()
     return not job.failed

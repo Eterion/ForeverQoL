@@ -229,7 +229,7 @@ check(not R.BuildReport(window,3),'empty meter not reported')
 session.combatSources=originalSources
 local report={'[ForeverQoL] Damage - Current','1. Alice - 100','2. Bob - 50'}
 sent={}; check(R.Start(report,'PARTY'),'party reporting starts')
-check(#sent==1 and #timers==1 and timers[1].delay==0.8,'send one header immediately and pace remaining rows')
+check(#sent==1 and #timers==1 and timers[1].delay==0,'send header immediately and queue the next row without an artificial delay')
 check(not R.Start(report,'PARTY') and #sent==1,'double click cannot create overlapping reports')
 report[2]='Changed after click'; drain()
 check(#sent==3 and sent[2].line=='1. Alice - 100' and not R.active,'report is an immutable snapshot with one chat message per line')
