@@ -14,6 +14,16 @@ CreateFrame = function()
     return {RegisterEvent=function() end, SetScript=function(_, _, callback) events=callback end}
 end
 C_Timer = {After=function(delay, callback) callbacks[#callbacks + 1]={delay, callback} end}
+local function runTimer(delay)
+    for i, timer in ipairs(callbacks) do
+        if timer[1]==delay then
+            table.remove(callbacks, i)
+            timer[2]()
+            return
+        end
+    end
+    error('No timer for delay ' .. delay)
+end
 TooltipDataProcessor = {AddTooltipPostCall=function(_, callback) post=callback end}
 GetCurrentRegion = function() return 3 end
 GetRealmName = function() return 'Realm' end
@@ -51,7 +61,18 @@ assert(requests==0, 'closing before the timer prevents a request')
 events(nil, 'AUCTION_HOUSE_SHOW')
 table.remove(callbacks, 1)[2]()
 assert(requests==1, 'opening the auction house requests a scan automatically')
+for i=6,401 do rows[i]={3,1,1000} end
+rows[1]={1,1,1}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+runTimer(.25)
+assert(F.AuctionPriceStatus():find('No price snapshot',1,true), 'partial reads do not publish prices')
+rows[1]={1,5,600}
+events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+runTimer(0)
+runTimer(.25)
+runTimer(0)
+assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
+    'a result update restarts the batch without another server request')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(lines[1]=='100 each' and lines[2]=='500', 'lowest unit buyout and stack use the completed snapshot')
 lines={}
@@ -69,6 +90,7 @@ now=1900
 callbacks[#callbacks][2]()
 rows={}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+runTimer(.25)
 post(GameTooltip, {id=1, hyperlink='item:1'})
 assert(lines[1]=='100 each', 'empty response preserves the previous snapshot')
 print('Passed automatic auction-price scan and tooltip checks.')

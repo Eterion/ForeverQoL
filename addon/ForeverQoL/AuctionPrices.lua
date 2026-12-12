@@ -18,16 +18,16 @@ local function PriceKey(itemID, link, scanIndex)
     return itemID .. ':' .. (tonumber(suffix) or 0)
 end
 
-local function ReadResults()
-    local current = scan
-    if not current then return end
-    if current.reading then scan = nil; status = 'Scan results changed while reading.'; return end
+local function ReadResults(current, revision)
     local total = C_AuctionHouse.GetNumReplicateItems()
-    if not Plain(total, 'number') or total <= 0 then scan = nil; status = 'The Auction House returned no listings.'; return end
-    current.reading = true
+    if not Plain(total, 'number') or total <= 0 then
+        status = 'The Auction House returned no listings yet.'
+        return
+    end
+    status = 'Reading auction listings.'
     local prices, index = {}, 0
     local function Step()
-        if scan ~= current then return end
+        if scan ~= current or current.revision ~= revision then return end
         local stop = math.min(index + BATCH_SIZE, total)
         for i = index, stop - 1 do
             local _, _, quantity, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID =
@@ -55,13 +55,26 @@ local function ReadResults()
     Step()
 end
 
+local function QueueResults()
+    local current = scan
+    if not current then return end
+    local revision = current.revision + 1
+    current.revision = revision
+    status = 'Auction results received. Waiting for the list to settle.'
+    C_Timer.After(.25, function()
+        if scan == current and current.revision == revision then
+            ReadResults(current, revision)
+        end
+    end)
+end
+
 local function QueueScan(currentVisit)
     local last = db.lastRequest
     local wait = Plain(last, 'number') and COOLDOWN - (GetServerTime() - last) or 0
     status = wait > 0 and 'Waiting for the scan cooldown.' or 'Scan scheduled.'
     C_Timer.After(math.max(1, wait), function()
         if visit ~= currentVisit then return end
-        local current = { started = GetServerTime() }
+        local current = { started = GetServerTime(), revision = 0 }
         scan = current
         db.lastRequest = current.started
         status = 'Scan requested. Waiting for the Auction House.'
@@ -71,7 +84,10 @@ local function QueueScan(currentVisit)
             return
         end
         C_Timer.After(30, function()
-            if scan == current then scan = nil; status = 'The Auction House did not respond within 30 seconds.' end
+            if scan ~= current then return end
+            scan = nil
+            status = current.revision == 0 and 'The Auction House did not respond within 30 seconds.'
+                or 'The Auction House did not provide a complete listing snapshot within 30 seconds.'
         end)
     end)
 end
@@ -151,6 +167,6 @@ events:SetScript('OnEvent', function(_, event)
         if scan then status = 'The Auction House closed before the scan finished.' end
         visit, scan = nil, nil
     else
-        ReadResults()
+        QueueResults()
     end
 end)
