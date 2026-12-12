@@ -9,6 +9,10 @@ SLASH_FOREVERQOL2 = "/foreverqol"
 local blockedCount, lastBlocked = 0, nil
 SlashCmdList.FOREVERQOL = function(command)
     command=(command or ''):lower():match('^%s*(.-)%s*$')
+    if command == 'auction' then
+        F.Print(F.AuctionPriceStatus and F.AuctionPriceStatus() or 'Auction module missing. Restart the game to load the updated addon.')
+        return
+    end
     if command=='bosses' or command:match('^bosses%s') then
         F.BossBarCommand(command:match('^bosses%s+(.*)$') or '')
         return
@@ -43,7 +47,7 @@ events:SetScript("OnEvent", function(_, event, name, action)
         end
         F.AttachBankControls()
     elseif event == "PLAYER_LOGIN" then
-        F.InstallAuctionPrices()
+        if F.InstallAuctionPrices then F.InstallAuctionPrices() end
     elseif event == "BANKFRAME_CLOSED" or event == "PLAYER_REGEN_DISABLED" then
         F.StopTransfer(event == "BANKFRAME_CLOSED" and "Bank closed." or "Combat started.")
         F.RefreshControls()

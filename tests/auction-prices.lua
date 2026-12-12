@@ -17,7 +17,8 @@ C_Timer = {After=function(delay, callback) callbacks[#callbacks + 1]={delay, cal
 TooltipDataProcessor = {AddTooltipPostCall=function(_, callback) post=callback end}
 GetCurrentRegion = function() return 3 end
 GetRealmName = function() return 'Realm' end
-UnitFactionGroup = function() return 'Alliance' end
+local faction
+UnitFactionGroup = function() return faction end
 GetServerTime = function() return now end
 GetCoinTextureString = tostring
 C_AuctionHouse = {
@@ -41,6 +42,8 @@ local lines = {}
 GameTooltip = {AddDoubleLine=function(_, _, value) lines[#lines+1]=value end}
 assert(loadfile(root .. '/addon/ForeverQoL/AuctionPrices.lua'))('ForeverQoL', F)
 F.InstallAuctionPrices()
+assert(not ForeverQoLDB.auctionPrices, 'market data can be unavailable at login')
+faction='Alliance'
 events(nil, 'AUCTION_HOUSE_SHOW')
 events(nil, 'AUCTION_HOUSE_CLOSED')
 table.remove(callbacks, 1)[2]()
@@ -52,7 +55,7 @@ events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(lines[1]=='100 each' and lines[2]=='500', 'lowest unit buyout and stack use the completed snapshot')
 lines={}
-post(GameTooltip, {id=2, hyperlink='item:2:0:0:0:0:0:-20:99'})
+post(GameTooltip, {hyperlink='item:2:0:0:0:0:0:-20:99'})
 assert(lines[1]=='900 each', 'gear keeps distinct suffixes and ignores the unique ID')
 lines={}
 bound=true

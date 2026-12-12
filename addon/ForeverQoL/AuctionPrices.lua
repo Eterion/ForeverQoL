@@ -1,6 +1,7 @@
 local _, F = ...
 local COOLDOWN, BATCH_SIZE = 15 * 60, 400
 local db, market, visit, scan
+local tooltipHooked, status = false, 'Waiting for login.'
 
 local function Plain(value, kind)
     return not (issecretvalue and issecretvalue(value)) and type(value) == kind
@@ -20,9 +21,9 @@ end
 local function ReadResults()
     local current = scan
     if not current then return end
-    if current.reading then scan = nil; return end
+    if current.reading then scan = nil; status = 'Scan results changed while reading.'; return end
     local total = C_AuctionHouse.GetNumReplicateItems()
-    if not Plain(total, 'number') or total <= 0 then scan = nil; return end
+    if not Plain(total, 'number') or total <= 0 then scan = nil; status = 'The Auction House returned no listings.'; return end
     current.reading = true
     local prices, index = {}, 0
     local function Step()
@@ -42,7 +43,12 @@ local function ReadResults()
         if index < total then
             C_Timer.After(0, Step)
         else
-            if next(prices) then db.markets[market] = { prices = prices, updated = current.started } end
+            if next(prices) then
+                db.markets[market] = { prices = prices, updated = current.started }
+                status = 'Scan complete (' .. total .. ' listings read).'
+            else
+                status = 'The scan found no usable buyouts.'
+            end
             scan = nil
         end
     end
@@ -52,14 +58,20 @@ end
 local function QueueScan(currentVisit)
     local last = db.lastRequest
     local wait = Plain(last, 'number') and COOLDOWN - (GetServerTime() - last) or 0
+    status = wait > 0 and 'Waiting for the scan cooldown.' or 'Scan scheduled.'
     C_Timer.After(math.max(1, wait), function()
         if visit ~= currentVisit then return end
         local current = { started = GetServerTime() }
         scan = current
         db.lastRequest = current.started
-        if not pcall(C_AuctionHouse.ReplicateItems) then scan = nil; return end
+        status = 'Scan requested. Waiting for the Auction House.'
+        if not pcall(C_AuctionHouse.ReplicateItems) then
+            scan = nil
+            status = 'The client rejected the scan request.'
+            return
+        end
         C_Timer.After(30, function()
-            if scan == current then scan = nil end
+            if scan == current then scan = nil; status = 'The Auction House did not respond within 30 seconds.' end
         end)
     end)
 end
@@ -67,7 +79,7 @@ end
 local function AddPrice(tooltip, data)
     local snapshot = db.markets[market]
     if not snapshot or tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
-    if not Plain(data, 'table') or not Plain(data.id, 'number') then return end
+    if not Plain(data, 'table') then return end
     local link, quantity = data.hyperlink, nil
     if Plain(data.guid, 'string') then
         local location = C_Item.GetItemLocation(data.guid)
@@ -80,7 +92,10 @@ local function AddPrice(tooltip, data)
     elseif not Plain(data.guid, 'nil') then
         return
     end
-    local key = PriceKey(data.id, link)
+    local itemID = Plain(data.id, 'number') and data.id
+        or Plain(link, 'string') and tonumber(link:match('item:(%d+)'))
+    if not itemID then return end
+    local key = PriceKey(itemID, link)
     local price = key and snapshot.prices[key]
     if not Plain(price, 'number') or price <= 0 then return end
     local minutes = math.max(0, math.floor((GetServerTime() - snapshot.updated) / 60))
@@ -93,28 +108,49 @@ local function AddPrice(tooltip, data)
 end
 
 function F.InstallAuctionPrices()
-    if not C_AuctionHouse or not C_AuctionHouse.ReplicateItems or not TooltipDataProcessor then return end
-    local faction = UnitFactionGroup('player')
-    if not faction then return end
-    market = table.concat({ GetCurrentRegion(), GetRealmName(), faction }, ':')
-    ForeverQoLDB.auctionPrices = type(ForeverQoLDB.auctionPrices) == 'table' and ForeverQoLDB.auctionPrices or {}
-    db = ForeverQoLDB.auctionPrices
-    db.markets = type(db.markets) == 'table' and db.markets or {}
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddPrice)
-
-    local events = CreateFrame('Frame')
-    events:RegisterEvent('AUCTION_HOUSE_SHOW')
-    events:RegisterEvent('AUCTION_HOUSE_CLOSED')
-    events:RegisterEvent('REPLICATE_ITEM_LIST_UPDATE')
-    events:SetScript('OnEvent', function(_, event)
-        if event == 'AUCTION_HOUSE_SHOW' then
-            if visit then return end
-            visit = {}
-            QueueScan(visit)
-        elseif event == 'AUCTION_HOUSE_CLOSED' then
-            visit, scan = nil, nil
-        else
-            ReadResults()
+    if not db then
+        local faction, realm = UnitFactionGroup('player'), GetRealmName()
+        if not Plain(faction, 'string') or not Plain(realm, 'string') then
+            status = 'Character market is unavailable.'
+            return
         end
-    end)
+        market = table.concat({ GetCurrentRegion and GetCurrentRegion() or 0, realm, faction }, ':')
+        ForeverQoLDB.auctionPrices = type(ForeverQoLDB.auctionPrices) == 'table' and ForeverQoLDB.auctionPrices or {}
+        db = ForeverQoLDB.auctionPrices
+        db.markets = type(db.markets) == 'table' and db.markets or {}
+        status = 'Waiting for an Auction House visit.'
+    end
+    if not tooltipHooked and TooltipDataProcessor then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddPrice)
+        tooltipHooked = true
+    end
 end
+
+function F.AuctionPriceStatus()
+    local snapshot = db and db.markets[market]
+    return status .. (snapshot and ' A price snapshot is available.' or ' No price snapshot yet.')
+        .. (tooltipHooked and '' or ' Tooltip hook unavailable.')
+end
+
+local events = CreateFrame('Frame')
+events:RegisterEvent('AUCTION_HOUSE_SHOW')
+events:RegisterEvent('AUCTION_HOUSE_CLOSED')
+events:RegisterEvent('REPLICATE_ITEM_LIST_UPDATE')
+events:SetScript('OnEvent', function(_, event)
+    if event == 'AUCTION_HOUSE_SHOW' then
+        if visit then return end
+        F.InstallAuctionPrices()
+        if not db then return end
+        if not C_AuctionHouse or not C_AuctionHouse.ReplicateItems then
+            status = 'The Auction House scan API is unavailable.'
+            return
+        end
+        visit = {}
+        QueueScan(visit)
+    elseif event == 'AUCTION_HOUSE_CLOSED' then
+        if scan then status = 'The Auction House closed before the scan finished.' end
+        visit, scan = nil, nil
+    else
+        ReadResults()
+    end
+end)
