@@ -1,0 +1,71 @@
+local root = assert(arg[1])
+local F, events, post = {}, nil, nil
+local callbacks, requests = {}, 0
+local now, bound = 1000, false
+local rows = {
+    {1, 5, 600}, {1, 2, 200}, {1, 1, 0},
+    {2, 1, 300, 'item:2:0:0:0:0:0:-19:42'},
+    {2, 1, 900, 'item:2:0:0:0:0:0:-20:43'},
+}
+
+ForeverQoLDB = {}
+Enum = {TooltipDataType={Item=0}}
+CreateFrame = function()
+    return {RegisterEvent=function() end, SetScript=function(_, _, callback) events=callback end}
+end
+C_Timer = {After=function(delay, callback) callbacks[#callbacks + 1]={delay, callback} end}
+TooltipDataProcessor = {AddTooltipPostCall=function(_, callback) post=callback end}
+GetCurrentRegion = function() return 3 end
+GetRealmName = function() return 'Realm' end
+UnitFactionGroup = function() return 'Alliance' end
+GetServerTime = function() return now end
+GetCoinTextureString = tostring
+C_AuctionHouse = {
+    ReplicateItems=function() requests=requests+1 end,
+    GetNumReplicateItems=function() return #rows end,
+    GetReplicateItemInfo=function(i)
+        local row=assert(rows[i+1])
+        return nil,nil,row[2],nil,nil,nil,nil,nil,nil,row[3],nil,nil,nil,nil,nil,nil,row[1]
+    end,
+    GetReplicateItemLink=function(i) return rows[i+1][4] end,
+}
+C_Item = {
+    GetItemInfoInstant=function(id) return id,nil,nil,id==2 and 'INVTYPE_WEAPON' or '' end,
+    GetItemLocation=function() return {} end,
+    DoesItemExist=function() return true end,
+    IsBound=function() return bound end,
+    GetStackCount=function() return 5 end,
+    GetItemLinkByGUID=function() return 'item:1' end,
+}
+local lines = {}
+GameTooltip = {AddDoubleLine=function(_, _, value) lines[#lines+1]=value end}
+assert(loadfile(root .. '/addon/ForeverQoL/AuctionPrices.lua'))('ForeverQoL', F)
+F.InstallAuctionPrices()
+events(nil, 'AUCTION_HOUSE_SHOW')
+events(nil, 'AUCTION_HOUSE_CLOSED')
+table.remove(callbacks, 1)[2]()
+assert(requests==0, 'closing before the timer prevents a request')
+events(nil, 'AUCTION_HOUSE_SHOW')
+table.remove(callbacks, 1)[2]()
+assert(requests==1, 'opening the auction house requests a scan automatically')
+events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+post(GameTooltip, {id=1, guid='item-guid'})
+assert(lines[1]=='100 each' and lines[2]=='500', 'lowest unit buyout and stack use the completed snapshot')
+lines={}
+post(GameTooltip, {id=2, hyperlink='item:2:0:0:0:0:0:-20:99'})
+assert(lines[1]=='900 each', 'gear keeps distinct suffixes and ignores the unique ID')
+lines={}
+bound=true
+post(GameTooltip, {id=1, guid='item-guid'})
+assert(#lines==0, 'bound items omit the price')
+events(nil, 'AUCTION_HOUSE_CLOSED')
+now=1060
+events(nil, 'AUCTION_HOUSE_SHOW')
+assert(callbacks[#callbacks][1]==840, 'reopening waits out the remaining cooldown')
+now=1900
+callbacks[#callbacks][2]()
+rows={}
+events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+post(GameTooltip, {id=1, hyperlink='item:1'})
+assert(lines[1]=='100 each', 'empty response preserves the previous snapshot')
+print('Passed automatic auction-price scan and tooltip checks.')

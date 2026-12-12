@@ -21,6 +21,7 @@ SlashCmdList.FOREVERQOL = function(command)
 end
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("BANKFRAME_OPENED")
 events:RegisterEvent("BANKFRAME_CLOSED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
@@ -41,6 +42,8 @@ events:SetScript("OnEvent", function(_, event, name, action)
             F.InstallBossBar()
         end
         F.AttachBankControls()
+    elseif event == "PLAYER_LOGIN" then
+        F.InstallAuctionPrices()
     elseif event == "BANKFRAME_CLOSED" or event == "PLAYER_REGEN_DISABLED" then
         F.StopTransfer(event == "BANKFRAME_CLOSED" and "Bank closed." or "Combat started.")
         F.RefreshControls()

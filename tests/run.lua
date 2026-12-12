@@ -358,6 +358,7 @@ local reportInitialized=0
 F.DamageReports = {Initialize = function() reportInitialized=reportInitialized+1 end}
 local bossInitialized,bossCommand=0,nil
 F.InstallBossBar=function()bossInitialized=bossInitialized+1 end
+F.InstallAuctionPrices=function()end
 F.BossBarCommand=function(command)bossCommand=command end
 SlashCmdList = {}
 assert(loadfile(root .. '/addon/ForeverQoL/Core.lua'))('ForeverQoL', F)

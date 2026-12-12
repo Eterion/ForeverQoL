@@ -1,5 +1,9 @@
 # Development
 
+## Auction prices
+
+Opening the Auction House schedules one full scan, subject to a 15-minute account-wide request interval. Closing the window cancels pending work. A completed scan replaces the snapshot for the current region, realm and faction, and tooltips label its age. Empty, interrupted or unanswered scans preserve the previous snapshot. Prices are lowest observed buyouts per unit before auction fees. Gear uses the item ID and random suffix when a listing link is available. The stack total is an estimate based on that unit price and does not account for available quantity at that price.
+
 ## Damage meter reports
 
 Click the two-page report icon immediately left of a Blizzard damage meter's segment selector. Select Top 3/5/10 or All (up to 40), then a destination. Preview/copy sends nothing. A destination opens a report preview; **Send report** submits its header immediately and queues the remaining rows as separate messages on successive frames, without an added delay. Cancellation and restriction checks run before every line. **Stop**, closing the preview, combat, a changed group or chat restriction cancels the remaining lines. Say uses **Send next line to Say**, one line per click, to keep sends tied to user input. The preview is a copyable, read-only snapshot of that window's selected statistic and combat session.

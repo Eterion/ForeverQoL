@@ -15,4 +15,5 @@ DamageReports.lua
 BossData.lua
 BossTracker.lua
 BossBar.lua
+AuctionPrices.lua
 Core.lua
