@@ -2,6 +2,7 @@ local _, F = ...
 local COOLDOWN, BATCH_SIZE = 15 * 60, 400
 local db, market, visit, scan
 local tooltipHooked, status = false, 'Waiting for login.'
+local auctionLineAdded = {}
 
 local function Plain(value, kind)
     return not (issecretvalue and issecretvalue(value)) and type(value) == kind
@@ -134,6 +135,27 @@ local function AddPrice(tooltip, data)
     end
     local money = MoneyFormatterUtil.FormatMoney(price, GameTooltipMoneyFormat)
     GameTooltip_AddHighlightLine(tooltip, '|c' .. labelColor .. 'Auction:|r ' .. money)
+    return true
+end
+
+local function AddAfterSellPrice(tooltip, line)
+    if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
+    if not Plain(line, 'table') or not Plain(line.price, 'number') or tooltip.isShopping then return end
+    local info = tooltip:GetProcessingTooltipInfo()
+    local data = info and info.tooltipData
+    if not Plain(data, 'table') or data ~= tooltip:GetPrimaryTooltipData()
+        or not Plain(data.type, 'number') or data.type ~= Enum.TooltipDataType.Item then return end
+    if auctionLineAdded[tooltip] ~= data and AddPrice(tooltip, data) then
+        auctionLineAdded[tooltip] = data
+    end
+end
+
+local function AddAtEnd(tooltip, data)
+    if auctionLineAdded[tooltip] == data then
+        auctionLineAdded[tooltip] = nil
+        return
+    end
+    AddPrice(tooltip, data)
 end
 
 function F.InstallAuctionPrices()
@@ -150,7 +172,8 @@ function F.InstallAuctionPrices()
         status = 'Waiting for an Auction House visit.'
     end
     if not tooltipHooked and TooltipDataProcessor then
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddPrice)
+        TooltipDataProcessor.AddLinePostCall(Enum.TooltipDataLineType.SellPrice, AddAfterSellPrice)
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, AddAtEnd)
         tooltipHooked = true
     end
 end

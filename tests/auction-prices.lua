@@ -1,5 +1,5 @@
 local root = assert(arg[1])
-local F, events, post = {}, nil, nil
+local F, events, post, sellPricePost = {}, nil, nil, nil
 local callbacks, requests = {}, 0
 local now, bound = 1000, false
 local rows = {
@@ -9,7 +9,7 @@ local rows = {
 }
 
 ForeverQoLDB = {}
-Enum = {TooltipDataType={Item=0}}
+Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
 CreateFrame = function()
     return {RegisterEvent=function() end, SetScript=function(_, _, callback) events=callback end}
 end
@@ -24,7 +24,10 @@ local function runTimer(delay)
     end
     error('No timer for delay ' .. delay)
 end
-TooltipDataProcessor = {AddTooltipPostCall=function(_, callback) post=callback end}
+TooltipDataProcessor = {
+    AddTooltipPostCall=function(_, callback) post=callback end,
+    AddLinePostCall=function(_, callback) sellPricePost=callback end,
+}
 GetCurrentRegion = function() return 3 end
 GetRealmName = function() return 'Realm' end
 local faction
@@ -80,6 +83,15 @@ assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(#lines==1 and lines[1]=='|cffb3b3b3Auction:|r 500', 'missing vendor prices stay grey and the amount shows the full stack')
+local itemData={type=Enum.TooltipDataType.Item, id=1, guid='item-guid'}
+GameTooltip.GetProcessingTooltipInfo=function() return {tooltipData=itemData} end
+GameTooltip.GetPrimaryTooltipData=function() return itemData end
+lines={'Sell Price: 500'}
+sellPricePost(GameTooltip, {price=500})
+lines[#lines+1]='Later tooltip line'
+post(GameTooltip, itemData)
+assert(#lines==3 and lines[2]=='|cffb3b3b3Auction:|r 500',
+    'auction price follows the native sell price with no duplicate at the end')
 for _, example in ipairs({
     {80, 'ff66ff66'}, {125, 'ffff6666'}, {98, 'ffb3b3b3'}, {102, 'ffb3b3b3'},
 }) do
