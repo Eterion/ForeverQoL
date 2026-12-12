@@ -119,11 +119,21 @@ local function AddPrice(tooltip, data)
     local key = PriceKey(itemID, link)
     local price = key and snapshot.prices[key]
     if not Plain(price, 'number') or price <= 0 then return end
+    local vendorPrice = select(11, C_Item.GetItemInfo(Plain(link, 'string') and link or itemID))
+    local labelColor = 'ffb3b3b3'
+    if Plain(vendorPrice, 'number') and vendorPrice > 0 then
+        -- Both prices are per unit, so the percentage also applies to the stack.
+        if price * 100 > vendorPrice * 105 then
+            labelColor = 'ff66ff66'
+        elseif price * 100 < vendorPrice * 95 then
+            labelColor = 'ffff6666'
+        end
+    end
     if Plain(quantity, 'number') and quantity > 1 then
         price = price * quantity
     end
     local money = MoneyFormatterUtil.FormatMoney(price, GameTooltipMoneyFormat)
-    GameTooltip_AddHighlightLine(tooltip, 'Auction: ' .. money)
+    GameTooltip_AddHighlightLine(tooltip, '|c' .. labelColor .. 'Auction:|r ' .. money)
 end
 
 function F.InstallAuctionPrices()

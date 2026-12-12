@@ -40,7 +40,9 @@ C_AuctionHouse = {
     end,
     GetReplicateItemLink=function(i) return rows[i+1][4] end,
 }
+local vendorPrice
 C_Item = {
+    GetItemInfo=function() return nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,vendorPrice end,
     GetItemInfoInstant=function(id) return id,nil,nil,id==2 and 'INVTYPE_WEAPON' or '' end,
     GetItemLocation=function() return {} end,
     DoesItemExist=function() return true end,
@@ -77,10 +79,19 @@ runTimer(0)
 assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
 post(GameTooltip, {id=1, guid='item-guid'})
-assert(#lines==1 and lines[1]=='Auction: 500', 'the tooltip shows a single line with the full stack value')
+assert(#lines==1 and lines[1]=='|cffb3b3b3Auction:|r 500', 'missing vendor prices stay grey and the amount shows the full stack')
+for _, example in ipairs({
+    {80, 'ff66ff66'}, {125, 'ffff6666'}, {98, 'ffb3b3b3'}, {102, 'ffb3b3b3'},
+}) do
+    vendorPrice=example[1]
+    lines={}
+    post(GameTooltip, {id=1, guid='item-guid'})
+    assert(lines[1]=='|c' .. example[2] .. 'Auction:|r 500', 'only the label takes the vendor comparison color')
+end
+vendorPrice=nil
 lines={}
 post(GameTooltip, {hyperlink='item:2:0:0:0:0:0:-20:99'})
-assert(lines[1]=='Auction: 900', 'gear keeps distinct suffixes and ignores the unique ID')
+assert(lines[1]=='|cffb3b3b3Auction:|r 900', 'gear keeps distinct suffixes and ignores the unique ID')
 lines={}
 bound=true
 post(GameTooltip, {id=1, guid='item-guid'})
@@ -94,5 +105,5 @@ callbacks[#callbacks][2]()
 rows={}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
 post(GameTooltip, {id=1, hyperlink='item:1'})
-assert(lines[1]=='Auction: 100', 'empty response preserves the previous snapshot')
+assert(lines[1]=='|cffb3b3b3Auction:|r 100', 'empty response preserves the previous snapshot')
 print('Passed automatic auction-price scan and tooltip checks.')
