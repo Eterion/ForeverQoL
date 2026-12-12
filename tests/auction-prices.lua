@@ -30,7 +30,7 @@ GetRealmName = function() return 'Realm' end
 local faction
 UnitFactionGroup = function() return faction end
 GetServerTime = function() return now end
-GetCoinTextureString = tostring
+C_CurrencyInfo = {GetCoinTextureString=tostring}
 C_AuctionHouse = {
     ReplicateItems=function() requests=requests+1 end,
     GetNumReplicateItems=function() return #rows end,
