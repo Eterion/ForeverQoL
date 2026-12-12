@@ -2,7 +2,7 @@
 
 ## Auction prices
 
-Opening the Auction House schedules one full scan, subject to a 15-minute account-wide request interval. Closing the window cancels pending work. A completed scan replaces the snapshot for the current region, realm and faction, and tooltips label its age. Empty, interrupted or unanswered scans preserve the previous snapshot. Prices are lowest observed buyouts per unit before auction fees. Gear uses the item ID and random suffix when a listing link is available. The stack total is an estimate based on that unit price and does not account for available quantity at that price.
+Opening the Auction House schedules one full scan, subject to a 15-minute account-wide request interval. Closing the window cancels pending work. A completed scan replaces the snapshot for the current region, realm and faction. Empty, interrupted or unanswered scans preserve the previous snapshot. Prices are lowest observed buyouts per unit before auction fees. Gear uses the item ID and random suffix when a listing link is available. The tooltip shows one Auction line using Blizzard's Sell Price formatting. For a known stack, the line shows the full stack estimate based on the unit price, regardless of available quantity at that price.
 
 ## Damage meter reports
 

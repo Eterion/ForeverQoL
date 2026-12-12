@@ -119,13 +119,11 @@ local function AddPrice(tooltip, data)
     local key = PriceKey(itemID, link)
     local price = key and snapshot.prices[key]
     if not Plain(price, 'number') or price <= 0 then return end
-    local minutes = math.max(0, math.floor((GetServerTime() - snapshot.updated) / 60))
-    local age = minutes < 1 and 'just scanned' or minutes < 60 and (minutes .. 'm ago')
-        or minutes < 1440 and (math.floor(minutes / 60) .. 'h ago') or (math.floor(minutes / 1440) .. 'd ago')
-    tooltip:AddDoubleLine('Auction buyout (' .. age .. ')', C_CurrencyInfo.GetCoinTextureString(price) .. ' each', 1, .82, 0)
     if Plain(quantity, 'number') and quantity > 1 then
-        tooltip:AddDoubleLine('Stack of ' .. quantity, C_CurrencyInfo.GetCoinTextureString(price * quantity), 1, .82, 0)
+        price = price * quantity
     end
+    local money = MoneyFormatterUtil.FormatMoney(price, GameTooltipMoneyFormat)
+    GameTooltip_AddHighlightLine(tooltip, 'Auction: ' .. money)
 end
 
 function F.InstallAuctionPrices()

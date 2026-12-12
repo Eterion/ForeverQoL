@@ -30,7 +30,7 @@ GetRealmName = function() return 'Realm' end
 local faction
 UnitFactionGroup = function() return faction end
 GetServerTime = function() return now end
-C_CurrencyInfo = {GetCoinTextureString=tostring}
+MoneyFormatterUtil = {FormatMoney=tostring}
 C_AuctionHouse = {
     ReplicateItems=function() requests=requests+1 end,
     GetNumReplicateItems=function() return #rows end,
@@ -49,7 +49,8 @@ C_Item = {
     GetItemLinkByGUID=function() return 'item:1' end,
 }
 local lines = {}
-GameTooltip = {AddDoubleLine=function(_, _, value) lines[#lines+1]=value end}
+GameTooltip = {}
+GameTooltip_AddHighlightLine = function(_, line) lines[#lines+1]=line end
 assert(loadfile(root .. '/addon/ForeverQoL/AuctionPrices.lua'))('ForeverQoL', F)
 F.InstallAuctionPrices()
 assert(not ForeverQoLDB.auctionPrices, 'market data can be unavailable at login')
@@ -76,10 +77,10 @@ runTimer(0)
 assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
 post(GameTooltip, {id=1, guid='item-guid'})
-assert(lines[1]=='100 each' and lines[2]=='500', 'lowest unit buyout and stack use the completed snapshot')
+assert(#lines==1 and lines[1]=='Auction: 500', 'the tooltip shows a single line with the full stack value')
 lines={}
 post(GameTooltip, {hyperlink='item:2:0:0:0:0:0:-20:99'})
-assert(lines[1]=='900 each', 'gear keeps distinct suffixes and ignores the unique ID')
+assert(lines[1]=='Auction: 900', 'gear keeps distinct suffixes and ignores the unique ID')
 lines={}
 bound=true
 post(GameTooltip, {id=1, guid='item-guid'})
@@ -93,5 +94,5 @@ callbacks[#callbacks][2]()
 rows={}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
 post(GameTooltip, {id=1, hyperlink='item:1'})
-assert(lines[1]=='100 each', 'empty response preserves the previous snapshot')
+assert(lines[1]=='Auction: 100', 'empty response preserves the previous snapshot')
 print('Passed automatic auction-price scan and tooltip checks.')
