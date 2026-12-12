@@ -64,15 +64,17 @@ assert(requests==1, 'opening the auction house requests a scan automatically')
 for i=6,401 do rows[i]={3,1,1000} end
 rows[1]={1,1,1}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
-runTimer(.25)
 assert(F.AuctionPriceStatus():find('No price snapshot',1,true), 'partial reads do not publish prices')
 rows[1]={1,5,600}
+rows[402]={3,1,1000}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+for _=1,10 do events(nil, 'REPLICATE_ITEM_LIST_UPDATE') end
+assert(#callbacks==3, 'duplicate notifications do not queue another batch or restart the read')
+runTimer(30)
 runTimer(0)
-runTimer(.25)
 runTimer(0)
 assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
-    'a result update restarts the batch without another server request')
+    'a changed count restarts the read and the response deadline does not cancel active batches')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(lines[1]=='100 each' and lines[2]=='500', 'lowest unit buyout and stack use the completed snapshot')
 lines={}
@@ -90,7 +92,6 @@ now=1900
 callbacks[#callbacks][2]()
 rows={}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
-runTimer(.25)
 post(GameTooltip, {id=1, hyperlink='item:1'})
 assert(lines[1]=='100 each', 'empty response preserves the previous snapshot')
 print('Passed automatic auction-price scan and tooltip checks.')
