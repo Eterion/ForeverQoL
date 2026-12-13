@@ -15,10 +15,12 @@ CreateFrame = function(kind, _, parent)
     if kind=='Frame' and parent then
         assert(parent==AuctionHouseFrame.MoneyFrameBorder, 'the scan bar belongs to the money footer')
         scanFrame = {
-            SetSize=function() end,
+            SetWidth=function() end,
             SetPoint=function(_, point, relativeTo, relativePoint, x, y)
-                assert(point=='LEFT' and relativeTo==parent and relativePoint=='RIGHT' and x>0 and y==0,
-                    'the scan bar sits to the right of the money display at the same height')
+                assert(relativeTo==parent and x>0 and y==0
+                    and ((point=='TOPLEFT' and relativePoint=='TOPRIGHT')
+                        or (point=='BOTTOMLEFT' and relativePoint=='BOTTOMRIGHT')),
+                    'both edges of the scan bar align with the money display')
             end,
             CreateTexture=function()
                 return {SetAllPoints=function() end, SetAtlas=function() end}

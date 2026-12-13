@@ -11,8 +11,9 @@ local function DrawProgress()
     if not progressBar then
         -- Leave room for the decorative cap on the right of the money display.
         progressFrame = CreateFrame('Frame', nil, moneyBorder)
-        progressFrame:SetSize(144, 17)
-        progressFrame:SetPoint('LEFT', moneyBorder, 'RIGHT', 12, 0)
+        progressFrame:SetWidth(144)
+        progressFrame:SetPoint('TOPLEFT', moneyBorder, 'TOPRIGHT', 12, 0)
+        progressFrame:SetPoint('BOTTOMLEFT', moneyBorder, 'BOTTOMRIGHT', 12, 0)
         -- Use the Forever Professions Book's rank-bar track and border.
         local background = progressFrame:CreateTexture(nil, 'BACKGROUND')
         background:SetAllPoints()
