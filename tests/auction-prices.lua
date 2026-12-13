@@ -29,7 +29,7 @@ CreateFrame = function(kind, _, parent)
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
             SetStatusBarColor=function() end,
-            CreateTexture=function() return {SetAllPoints=function() end, SetColorTexture=function() end} end,
+            CreateTexture=function() return {SetAllPoints=function() end, SetAtlas=function() end} end,
             CreateFontString=function() return {SetPoint=function() end, SetText=function(self,text) self.value=text end} end,
             SetScript=function(self, _, callback) self.update=callback end,
             SetMinMaxValues=function(self, _, total) self.total=total end,
