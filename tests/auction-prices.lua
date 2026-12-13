@@ -11,11 +11,14 @@ local rows = {
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
 local scanBar, scanFrame
-CreateFrame = function(kind, _, parent, template)
-    if template=='BackdropTemplate' then
+CreateFrame = function(kind, _, parent)
+    if kind=='Frame' and parent then
         assert(parent==AuctionHouseFrame.TitleContainer, 'the framed scan bar sits on the native header layer')
         scanFrame = {
-            SetSize=function() end, SetPoint=function() end, SetBackdrop=function() end,
+            SetSize=function() end, SetPoint=function() end,
+            CreateTexture=function()
+                return {SetAllPoints=function() end, SetPoint=function() end, SetColorTexture=function() end}
+            end,
             Show=function(self) self.shown=true end,
             Hide=function(self) self.shown=false end,
         }

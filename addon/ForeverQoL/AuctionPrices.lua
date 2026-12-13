@@ -11,17 +11,19 @@ local function DrawProgress()
         -- The title container draws above the auction window's frame art.
         local header = AuctionHouseFrame.TitleContainer or AuctionHouseFrame
         -- Use the title strip between the window title and its close button.
-        progressFrame = CreateFrame('Frame', nil, header, 'BackdropTemplate')
+        progressFrame = CreateFrame('Frame', nil, header)
         progressFrame:SetSize(144, 18)
         progressFrame:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -32, -2)
-        progressFrame:SetBackdrop({
-            edgeFile = 'Interface\\Buttons\\UI-SliderBar-Border',
-            edgeSize = 8,
-            tileEdge = true,
-        })
+        local outline = progressFrame:CreateTexture(nil, 'BACKGROUND')
+        outline:SetAllPoints()
+        outline:SetColorTexture(.06, .045, .03, 1)
+        local rim = progressFrame:CreateTexture(nil, 'BORDER')
+        rim:SetPoint('TOPLEFT', 1, -1)
+        rim:SetPoint('BOTTOMRIGHT', -1, 1)
+        rim:SetColorTexture(.64, .52, .33, 1)
         progressBar = CreateFrame('StatusBar', nil, progressFrame)
-        progressBar:SetPoint('TOPLEFT', 3, -3)
-        progressBar:SetPoint('BOTTOMRIGHT', -3, 3)
+        progressBar:SetPoint('TOPLEFT', 2, -2)
+        progressBar:SetPoint('BOTTOMRIGHT', -2, 2)
         progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-TargetingFrame-BarFill')
         progressBar:SetStatusBarColor(.37, .30, .21)
         local background = progressBar:CreateTexture(nil, 'BACKGROUND')
