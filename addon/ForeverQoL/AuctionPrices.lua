@@ -10,23 +10,15 @@ local function DrawProgress()
     if not visit or not progress or not moneyBorder then return end
     if not progressBar then
         -- Leave room for the decorative cap on the right of the money display.
-        progressFrame = CreateFrame('Frame', nil, moneyBorder)
-        progressFrame:SetWidth(144)
+        progressFrame = CreateFrame('Frame', nil, moneyBorder, 'ThinGoldEdgeTemplate')
+        progressFrame:SetWidth(moneyBorder:GetWidth())
         progressFrame:SetPoint('TOPLEFT', moneyBorder, 'TOPRIGHT', 12, 0)
         progressFrame:SetPoint('BOTTOMLEFT', moneyBorder, 'BOTTOMRIGHT', 12, 0)
-        -- Use the Forever Professions Book's rank-bar track and border.
-        local background = progressFrame:CreateTexture(nil, 'BACKGROUND')
-        background:SetAllPoints()
-        background:SetAtlas('Profession-ProgressBar-BG')
         progressBar = CreateFrame('StatusBar', nil, progressFrame)
-        progressBar:SetPoint('TOPLEFT', 3, -3)
-        progressBar:SetPoint('BOTTOMRIGHT', -3, 3)
+        progressBar:SetPoint('TOPLEFT', 6, -4)
+        progressBar:SetPoint('BOTTOMRIGHT', -6, 4)
         progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-TargetingFrame-BarFill')
-        progressBar:SetStatusBarColor(.22, .42, .72)
-        -- Put the bezel above the status bar's fill, at the outer frame size.
-        local border = progressBar:CreateTexture(nil, 'OVERLAY')
-        border:SetAllPoints(progressFrame)
-        border:SetAtlas('Profession-ProgressBar-frame')
+        progressBar:SetStatusBarColor(.49, .35, .14)
         progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'TextStatusBarText', 1)
         progressBar.text:SetPoint('CENTER')
     end

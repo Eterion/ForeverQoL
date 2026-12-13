@@ -11,19 +11,17 @@ local rows = {
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
 local scanBar, scanFrame
-CreateFrame = function(kind, _, parent)
+CreateFrame = function(kind, _, parent, template)
     if kind=='Frame' and parent then
-        assert(parent==AuctionHouseFrame.MoneyFrameBorder, 'the scan bar belongs to the money footer')
+        assert(parent==AuctionHouseFrame.MoneyFrameBorder and template=='ThinGoldEdgeTemplate',
+            'the scan bar uses the money display frame in the footer')
         scanFrame = {
-            SetWidth=function() end,
+            SetWidth=function(_, width) assert(width==parent:GetWidth(), 'the footer frames are equally wide') end,
             SetPoint=function(_, point, relativeTo, relativePoint, x, y)
                 assert(relativeTo==parent and x>0 and y==0
                     and ((point=='TOPLEFT' and relativePoint=='TOPRIGHT')
                         or (point=='BOTTOMLEFT' and relativePoint=='BOTTOMRIGHT')),
                     'both edges of the scan bar align with the money display')
-            end,
-            CreateTexture=function()
-                return {SetAllPoints=function() end, SetAtlas=function() end}
             end,
             Show=function(self) self.shown=true end,
             Hide=function(self) self.shown=false end,
@@ -35,7 +33,6 @@ CreateFrame = function(kind, _, parent)
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
             SetStatusBarColor=function() end,
-            CreateTexture=function() return {SetAllPoints=function() end, SetAtlas=function() end} end,
             CreateFontString=function() return {SetPoint=function() end, SetText=function(self,text) self.value=text end} end,
             SetScript=function(self, _, callback) self.update=callback end,
             SetMinMaxValues=function(self, _, total) self.total=total end,
@@ -93,7 +90,7 @@ F.InstallAuctionPrices()
 assert(not ForeverQoLDB.auctionPrices, 'market data can be unavailable at login')
 faction='Alliance'
 events(nil, 'AUCTION_HOUSE_SHOW')
-AuctionHouseFrame={MoneyFrameBorder={}}
+AuctionHouseFrame={MoneyFrameBorder={GetWidth=function() return 158 end}}
 events(nil, 'ADDON_LOADED', 'Blizzard_AuctionHouseUI')
 assert(scanFrame.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
 events(nil, 'AUCTION_HOUSE_CLOSED')
