@@ -2,6 +2,8 @@
 
 ## Auction prices
 
+Ordinary commodity searches also update the cached unit buyout for the item being viewed. These results can appear in tooltips while a full scan is waiting, and ForeverQoL does not send extra search requests to collect them. `/fql auction` shows how long a requested scan has been waiting for listings.
+
 Opening the Auction House schedules one full scan, subject to a 15-minute account-wide request interval. Closing the window cancels pending work. A completed scan replaces the snapshot for the current region, realm and faction. Empty, interrupted or unanswered scans preserve the previous snapshot. Prices are lowest observed buyouts per unit before auction fees. Gear uses the item ID and random suffix when a listing link is available. The tooltip shows one Auction line using Blizzard's Sell Price formatting. For a known stack, the line shows the full stack estimate based on the unit price, regardless of available quantity at that price.
 
 ## Damage meter reports

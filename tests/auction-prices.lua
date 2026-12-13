@@ -69,6 +69,9 @@ GetServerTime = function() return now end
 MoneyFormatterUtil = {FormatMoney=tostring}
 C_AuctionHouse = {
     ReplicateItems=function() requests=requests+1 end,
+    GetCommoditySearchResultInfo=function(itemID, index)
+        if itemID==3 and index==1 then return {unitPrice=700} end
+    end,
     GetNumReplicateItems=function() return #rows end,
     GetReplicateItemInfo=function(i)
         local row=assert(rows[i+1])
@@ -80,7 +83,7 @@ local vendorPrice
 C_Item = {
     GetItemInfo=function() return nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,vendorPrice end,
     GetItemInfoInstant=function(id) return id,nil,nil,id==2 and 'INVTYPE_WEAPON' or '' end,
-    GetItemLocation=function() return {} end,
+    GetItemLocation=function() return {HasAnyLocation=function() return true end} end,
     DoesItemExist=function() return true end,
     IsBound=function() return bound end,
     GetStackCount=function() return 5 end,
@@ -108,12 +111,19 @@ events(nil, 'AUCTION_HOUSE_SHOW')
 table.remove(callbacks, 1)[2]()
 assert(requests==1, 'opening the auction house requests a scan automatically')
 assert(scanBar.text.value:find('Waiting',1,true) and scanBar.value==0, 'waiting for the server shows no invented progress')
+now=1003
+assert(F.AuctionPriceStatus():find('3s elapsed',1,true), 'scan status reports time spent waiting for listings')
+now=1000
 for i=6,401 do rows[i]={3,1,1000} end
 rows[1]={1,1,1}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
 assert(scanBar.value==400 and scanBar.total==401, 'scan bar measures listings read')
 assert(scanBar.track.shown and scanBar.rim.shown and scanFill.shown, 'active reading shows the progress bar')
 assert(F.AuctionPriceStatus():find('No price snapshot',1,true), 'partial reads do not publish prices')
+events(nil, 'COMMODITY_SEARCH_RESULTS_UPDATED', 3)
+post(GameTooltip, {id=3})
+assert(requests==1 and lines[1]=='|cffb3b3b3Auction:|r 700', 'commodity search supplies a price without another scan')
+lines={}
 rows[1]={1,5,600}
 rows[402]={3,1,1000}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
@@ -126,6 +136,9 @@ assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
 assert(scanBar.text.value=='Auction prices updated' and not scanBar.rim.shown and not scanFill.shown,
     'completion leaves a plain status label')
+post(GameTooltip, {id=3})
+assert(lines[1]=='|cffb3b3b3Auction:|r 700', 'pending full scan preserves the observed commodity quote')
+lines={}
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(#lines==1 and lines[1]=='|cffb3b3b3Auction:|r 500', 'missing vendor prices stay grey and the amount shows the full stack')
 local itemData={type=Enum.TooltipDataType.Item, id=1, guid='item-guid'}

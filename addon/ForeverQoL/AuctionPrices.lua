@@ -99,6 +99,20 @@ local function PriceKey(itemID, link, scanIndex)
     return itemID .. ':' .. (tonumber(suffix) or 0)
 end
 
+local function RecordCommodityPrice(itemID)
+    if not visit or not Plain(itemID, 'number') or itemID <= 0 then return end
+    -- Blizzard uses the first commodity result to populate its sell price.
+    local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, 1)
+    if not Plain(result, 'table') or not Plain(result.unitPrice, 'number') or result.unitPrice <= 0 then return end
+    local snapshot = db.markets[market]
+    if not snapshot then
+        snapshot = {prices = {}}
+        db.markets[market] = snapshot
+    end
+    snapshot.prices[itemID] = result.unitPrice
+    if scan then scan.observed[itemID] = result.unitPrice end
+end
+
 local function ReadResults(current, total)
     current.total = total
     local prices, index = {}, 0
@@ -131,6 +145,8 @@ local function ReadResults(current, total)
             C_Timer.After(0, Step)
         else
             if next(prices) then
+                -- Preserve item quotes received while this full scan was pending.
+                for itemID, price in pairs(current.observed) do prices[itemID] = price end
                 db.markets[market] = { prices = prices, updated = current.started }
                 status = 'Scan complete (' .. total .. ' listings read).'
                 SetProgress('Auction prices updated')
@@ -167,7 +183,7 @@ local function QueueScan(currentVisit)
     SetProgress('Starting scan…', nil, nil, wait > 0 and last + COOLDOWN or nil)
     C_Timer.After(math.max(1, wait), function()
         if visit ~= currentVisit then return end
-        local current = { started = GetServerTime() }
+        local current = { started = GetServerTime(), observed = {} }
         scan = current
         db.lastRequest = current.started
         status = 'Scan requested. Waiting for the Auction House.'
@@ -194,7 +210,8 @@ local function AddPrice(tooltip, data)
     local link, quantity = data.hyperlink, nil
     if Plain(data.guid, 'string') then
         local location = C_Item.GetItemLocation(data.guid)
-        if location and C_Item.DoesItemExist(location) then
+        if Plain(location, 'table') and location.HasAnyLocation and location:HasAnyLocation()
+            and C_Item.DoesItemExist(location) then
             local bound = C_Item.IsBound(location)
             if not Plain(bound, 'boolean') or bound then return end
             quantity = C_Item.GetStackCount(location)
@@ -269,7 +286,12 @@ end
 
 function F.AuctionPriceStatus()
     local snapshot = db and db.markets[market]
-    return status .. (snapshot and ' A price snapshot is available.' or ' No price snapshot yet.')
+    local elapsed = scan and not scan.step and (' (%ds elapsed)'):format(math.max(0, GetServerTime() - scan.started)) or ''
+    local cached = ' No price snapshot yet.'
+    if snapshot then
+        cached = snapshot.updated and ' A price snapshot is available.' or ' Individual commodity prices are available.'
+    end
+    return status .. elapsed .. cached
         .. (tooltipHooked and '' or ' Tooltip hook unavailable.')
 end
 
@@ -278,6 +300,7 @@ events:RegisterEvent('ADDON_LOADED')
 events:RegisterEvent('AUCTION_HOUSE_SHOW')
 events:RegisterEvent('AUCTION_HOUSE_CLOSED')
 events:RegisterEvent('REPLICATE_ITEM_LIST_UPDATE')
+events:RegisterEvent('COMMODITY_SEARCH_RESULTS_UPDATED')
 events:SetScript('OnEvent', function(_, event, name)
     if event == 'ADDON_LOADED' then
         if name == 'Blizzard_AuctionHouseUI' then DrawProgress() end
@@ -299,7 +322,9 @@ events:SetScript('OnEvent', function(_, event, name)
             progressBar:SetScript('OnUpdate', nil)
             progressBar:Hide()
         end
-    else
+    elseif event == 'COMMODITY_SEARCH_RESULTS_UPDATED' then
+        RecordCommodityPrice(name)
+    elseif event == 'REPLICATE_ITEM_LIST_UPDATE' then
         HandleResults()
     end
 end)
