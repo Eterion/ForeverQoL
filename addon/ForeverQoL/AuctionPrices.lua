@@ -11,17 +11,22 @@ local function DrawProgress()
         -- The title container draws above the auction window's frame art.
         local header = AuctionHouseFrame.TitleContainer or AuctionHouseFrame
         -- Use the title strip between the window title and its close button.
-        progressFrame = CreateFrame('Frame', nil, header, 'ThinGoldEdgeTemplate')
-        progressFrame:SetSize(164, 20)
-        progressFrame:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -36, -1)
+        progressFrame = CreateFrame('Frame', nil, header, 'BackdropTemplate')
+        progressFrame:SetSize(144, 18)
+        progressFrame:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -32, -2)
+        progressFrame:SetBackdrop({
+            edgeFile = 'Interface\\Buttons\\UI-SliderBar-Border',
+            edgeSize = 8,
+            tileEdge = true,
+        })
         progressBar = CreateFrame('StatusBar', nil, progressFrame)
-        progressBar:SetPoint('TOPLEFT', 3, -2)
-        progressBar:SetPoint('BOTTOMRIGHT', -3, 2)
-        progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
-        progressBar:SetStatusBarColor(.54, .37, .13)
+        progressBar:SetPoint('TOPLEFT', 3, -3)
+        progressBar:SetPoint('BOTTOMRIGHT', -3, 3)
+        progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-TargetingFrame-BarFill')
+        progressBar:SetStatusBarColor(.37, .30, .21)
         local background = progressBar:CreateTexture(nil, 'BACKGROUND')
         background:SetAllPoints()
-        background:SetColorTexture(.09, .06, .04, 1)
+        background:SetColorTexture(.10, .09, .08, 1)
         progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
         progressBar.text:SetPoint('CENTER')
     end
@@ -97,7 +102,7 @@ local function ReadResults(current, total)
         end
         if index < total then
             status = ('Reading auction listings (%d/%d).'):format(index, total)
-            SetProgress(('Scanning auctions: %d / %d'):format(index, total), index, total)
+            SetProgress(('Scanning %d / %d'):format(index, total), index, total)
             C_Timer.After(0, Step)
         else
             if next(prices) then
@@ -145,7 +150,7 @@ local function QueueScan(currentVisit)
         if not pcall(C_AuctionHouse.ReplicateItems) then
             scan = nil
             status = 'The client rejected the scan request.'
-            SetProgress('Auction scan request rejected')
+            SetProgress('Scan request rejected')
             return
         end
         C_Timer.After(30, function()
