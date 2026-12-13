@@ -40,7 +40,12 @@ CreateFrame = function(kind, name, parent, template)
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
             SetStatusBarColor=function() end,
-            CreateFontString=function() return {SetPoint=function() end, SetText=function(self,text) self.value=text end} end,
+            CreateFontString=function()
+                return {
+                    SetPoint=function() end, SetText=function(self,text) self.value=text end,
+                    SetShadowColor=function() end, SetShadowOffset=function() end,
+                }
+            end,
             SetScript=function(self, _, callback) self.update=callback end,
             SetMinMaxValues=function(self, _, total) self.total=total end,
             SetValue=function(self, value) self.value=value end,
