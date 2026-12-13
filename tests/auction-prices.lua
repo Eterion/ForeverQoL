@@ -17,7 +17,7 @@ CreateFrame = function(kind, _, parent)
         scanFrame = {
             SetSize=function() end, SetPoint=function() end,
             CreateTexture=function()
-                return {SetAllPoints=function() end, SetPoint=function() end, SetColorTexture=function() end}
+                return {SetAllPoints=function() end, SetAtlas=function() end}
             end,
             Show=function(self) self.shown=true end,
             Hide=function(self) self.shown=false end,
