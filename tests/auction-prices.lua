@@ -13,7 +13,7 @@ Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
 local scanBar
 CreateFrame = function(kind, _, parent)
     if kind=='StatusBar' then
-        assert(parent==AuctionHouseFrame, 'scan bar belongs to the auction window')
+        assert(parent==AuctionHouseFrame.TitleContainer, 'scan bar sits on the native header layer')
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
             SetStatusBarColor=function() end,
@@ -77,7 +77,7 @@ F.InstallAuctionPrices()
 assert(not ForeverQoLDB.auctionPrices, 'market data can be unavailable at login')
 faction='Alliance'
 events(nil, 'AUCTION_HOUSE_SHOW')
-AuctionHouseFrame={}
+AuctionHouseFrame={TitleContainer={}}
 events(nil, 'ADDON_LOADED', 'Blizzard_AuctionHouseUI')
 assert(scanBar.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
 events(nil, 'AUCTION_HOUSE_CLOSED')

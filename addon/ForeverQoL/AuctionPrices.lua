@@ -8,10 +8,12 @@ local progressBar, progress
 local function DrawProgress()
     if not visit or not progress or not AuctionHouseFrame then return end
     if not progressBar then
-        progressBar = CreateFrame('StatusBar', nil, AuctionHouseFrame)
+        -- The title container draws above the auction window's frame art.
+        local header = AuctionHouseFrame.TitleContainer or AuctionHouseFrame
+        progressBar = CreateFrame('StatusBar', nil, header)
         -- Use the title strip between the window title and its close button.
-        progressBar:SetSize(164, 2)
-        progressBar:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -36, -18)
+        progressBar:SetSize(164, 3)
+        progressBar:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -36, -17)
         progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
         progressBar:SetStatusBarColor(.78, .59, .25)
         local background = progressBar:CreateTexture(nil, 'BACKGROUND')
