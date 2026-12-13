@@ -3,7 +3,7 @@ local COOLDOWN, BATCH_SIZE = 15 * 60, 400
 local db, market, visit, scan
 local tooltipHooked, status = false, 'Waiting for login.'
 local auctionLineAdded = {}
-local progressInset, progressBar, progress
+local progressBar, progress
 local skillFill, skillArt
 
 local function SetProgressValue(value, total)
@@ -12,7 +12,7 @@ local function SetProgressValue(value, total)
     local fraction = value / total
     skillFill:SetShown(fraction > 0)
     if fraction <= 0 then return end
-    skillFill:SetWidth(progressBar:GetWidth() * fraction)
+    skillFill:SetWidth((progressBar:GetWidth() - 2) * fraction)
     -- The Professions fill is a two-column flipbook with 34px frames.
     -- Crop the first frame horizontally as the scan progresses.
     local right = skillArt.leftTexCoord + (skillArt.rightTexCoord - skillArt.leftTexCoord) * fraction / 2
@@ -22,23 +22,18 @@ end
 
 local function DrawProgress()
     local moneyBorder = AuctionHouseFrame and AuctionHouseFrame.MoneyFrameBorder
-    local moneyInset = AuctionHouseFrame and AuctionHouseFrame.MoneyFrameInset
-    if not visit or not progress or not moneyBorder or not moneyInset then return end
+    if not visit or not progress or not moneyBorder then return end
     if not progressBar then
-        progressInset = CreateFrame('Frame', nil, AuctionHouseFrame, 'InsetFrameTemplate')
-        progressInset:SetFrameLevel(moneyInset:GetFrameLevel())
-        progressInset:SetWidth(moneyInset:GetWidth())
-        progressInset:SetPoint('TOPLEFT', moneyInset, 'TOPRIGHT')
-        progressInset:SetPoint('BOTTOMLEFT', moneyInset, 'BOTTOMRIGHT')
-
-        -- The template uses named left/right textures as anchors for its middle.
-        local progressFrame = CreateFrame('Frame', 'ForeverQoLAuctionProgressFrame', progressInset, 'ThinGoldEdgeTemplate')
-        progressFrame:SetWidth(moneyBorder:GetWidth())
-        progressFrame:SetPoint('TOPLEFT', progressInset, 'TOPLEFT', -1, -2)
-        progressFrame:SetPoint('BOTTOMLEFT', progressInset, 'BOTTOMLEFT', -1, 3)
-        progressBar = CreateFrame('StatusBar', nil, progressFrame)
-        progressBar:SetPoint('TOPLEFT', 6, -4)
-        progressBar:SetPoint('BOTTOMRIGHT', -6, 4)
+        -- Use the existing footer beside the money display and its divider.
+        progressBar = CreateFrame('StatusBar', nil, moneyBorder)
+        progressBar:SetSize(154, 14)
+        progressBar:SetPoint('LEFT', moneyBorder, 'RIGHT', 14, 0)
+        progressBar.track = progressBar:CreateTexture(nil, 'BACKGROUND')
+        progressBar.track:SetAllPoints()
+        progressBar.track:SetAtlas('Profession-ProgressBar-BG')
+        progressBar.rim = progressBar:CreateTexture(nil, 'OVERLAY')
+        progressBar.rim:SetAllPoints()
+        progressBar.rim:SetAtlas('Profession-ProgressBar-frame')
         progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-TargetingFrame-BarFill')
         progressBar:SetStatusBarColor(.22, .42, .72)
         skillArt = C_Texture and C_Texture.GetAtlasInfo('Skillbar_Fill_Flipbook_DefaultBlue')
@@ -47,20 +42,27 @@ local function DrawProgress()
             progressBar:SetStatusBarColor(1, 1, 1, 0)
             skillFill = progressBar:CreateTexture(nil, 'ARTWORK')
             skillFill:SetTexture(texture)
-            skillFill:SetPoint('TOPLEFT')
-            skillFill:SetPoint('BOTTOMLEFT')
+            skillFill:SetPoint('TOPLEFT', 1, -1)
+            skillFill:SetPoint('BOTTOMLEFT', 1, 1)
         end
-        progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'PriceFontWhite', 1)
-        progressBar.text:SetShadowColor(0, 0, 0, 1)
-        progressBar.text:SetShadowOffset(1, -1)
-        progressBar.text:SetPoint('CENTER')
+        progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall', 1)
     end
     progressBar:SetScript('OnUpdate', nil)
+    local reading = progress.value > 0 and progress.value < progress.total
+    progressBar.track:SetShown(reading)
+    progressBar.rim:SetShown(reading)
+    progressBar.text:ClearAllPoints()
+    progressBar.text:SetPoint(reading and 'CENTER' or 'LEFT')
+    if reading then
+        progressBar:SetMinMaxValues(0, progress.total)
+        SetProgressValue(progress.value, progress.total)
+    else
+        progressBar:SetMinMaxValues(0, 1)
+        SetProgressValue(0, 1)
+    end
     if progress.readyAt then
-        progressBar:SetMinMaxValues(0, COOLDOWN)
         local function UpdateCooldown()
             local left = math.max(0, progress.readyAt - GetServerTime())
-            SetProgressValue(COOLDOWN - math.min(left, COOLDOWN), COOLDOWN)
             progressBar.text:SetText(('Next scan in %d:%02d'):format(math.floor(left / 60), left % 60))
         end
         local elapsed = 0
@@ -72,11 +74,9 @@ local function DrawProgress()
             UpdateCooldown()
         end)
     else
-        progressBar:SetMinMaxValues(0, progress.total)
-        SetProgressValue(progress.value, progress.total)
         progressBar.text:SetText(progress.label)
     end
-    progressInset:Show()
+    progressBar:Show()
 end
 
 local function SetProgress(label, value, total, readyAt)
@@ -133,7 +133,7 @@ local function ReadResults(current, total)
             if next(prices) then
                 db.markets[market] = { prices = prices, updated = current.started }
                 status = 'Scan complete (' .. total .. ' listings read).'
-                SetProgress('Auction scan complete', total, total)
+                SetProgress('Auction prices updated')
             else
                 status = 'The scan found no usable buyouts.'
                 SetProgress('No auction prices found')
@@ -297,7 +297,7 @@ events:SetScript('OnEvent', function(_, event, name)
         progress = nil
         if progressBar then
             progressBar:SetScript('OnUpdate', nil)
-            progressInset:Hide()
+            progressBar:Hide()
         end
     else
         HandleResults()

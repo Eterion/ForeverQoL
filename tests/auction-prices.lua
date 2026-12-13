@@ -10,57 +10,37 @@ local rows = {
 
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
-local scanBar, scanFrame, scanInset, scanFill
+local scanBar, scanFill
 C_Texture = {GetAtlasInfo=function()
     return {file=123, height=1020, leftTexCoord=.2, rightTexCoord=.6, topTexCoord=.1, bottomTexCoord=.7}
 end}
-CreateFrame = function(kind, name, parent, template)
-    if template=='InsetFrameTemplate' then
-        assert(parent==AuctionHouseFrame, 'the scan recess belongs to the auction footer')
-        scanInset = {
-            SetFrameLevel=function() end, SetWidth=function() end,
-            SetPoint=function(_, point, relativeTo, relativePoint, x, y)
-                assert(relativeTo==AuctionHouseFrame.MoneyFrameInset and not x and not y
-                    and ((point=='TOPLEFT' and relativePoint=='TOPRIGHT')
-                        or (point=='BOTTOMLEFT' and relativePoint=='BOTTOMRIGHT')),
-                    'the scan and money recesses meet with no extra gap')
-            end,
-            Show=function(self) self.shown=true end,
-            Hide=function(self) self.shown=false end,
-        }
-        return scanInset
-    end
-    if kind=='Frame' and parent then
-        assert(parent==scanInset and name and template=='ThinGoldEdgeTemplate',
-            'the named gold frame is nested inside the scan recess')
-        scanFrame = {
-            SetWidth=function() end, SetPoint=function() end,
-        }
-        return scanFrame
-    end
+CreateFrame = function(kind, _, parent)
     if kind=='StatusBar' then
-        assert(parent==scanFrame, 'the fill sits inside the border')
+        assert(parent==AuctionHouseFrame.MoneyFrameBorder, 'scan status belongs to the existing footer')
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
             SetStatusBarColor=function() end, GetWidth=function() return 146 end,
-            CreateTexture=function()
-                scanFill = {
-                    SetTexture=function() end, SetPoint=function() end,
+            CreateTexture=function(_, _, layer)
+                local texture = {
+                    SetTexture=function() end, SetPoint=function() end, SetAllPoints=function() end, SetAtlas=function() end,
                     SetShown=function(self, shown) self.shown=shown end,
                     SetWidth=function(self, width) self.width=width end,
                     SetTexCoord=function(self, ...) self.coords={...} end,
                 }
-                return scanFill
+                if layer=='ARTWORK' then scanFill=texture end
+                return texture
             end,
             CreateFontString=function()
                 return {
-                    SetPoint=function() end, SetText=function(self,text) self.value=text end,
+                    SetPoint=function() end, ClearAllPoints=function() end, SetText=function(self,text) self.value=text end,
                     SetShadowColor=function() end, SetShadowOffset=function() end,
                 }
             end,
             SetScript=function(self, _, callback) self.update=callback end,
             SetMinMaxValues=function(self, _, total) self.total=total end,
             SetValue=function(self, value) self.value=value end,
+            Show=function(self) self.shown=true end,
+            Hide=function(self) self.shown=false end,
         }
         return scanBar
     end
@@ -119,9 +99,9 @@ AuctionHouseFrame={
     MoneyFrameInset={GetWidth=function() return 165 end, GetFrameLevel=function() return 1 end},
 }
 events(nil, 'ADDON_LOADED', 'Blizzard_AuctionHouseUI')
-assert(scanInset.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
+assert(scanBar.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
 events(nil, 'AUCTION_HOUSE_CLOSED')
-assert(not scanInset.shown, 'closing hides the bar and its recess')
+assert(not scanBar.shown, 'closing hides the footer status')
 table.remove(callbacks, 1)[2]()
 assert(requests==0, 'closing before the timer prevents a request')
 events(nil, 'AUCTION_HOUSE_SHOW')
@@ -132,6 +112,7 @@ for i=6,401 do rows[i]={3,1,1000} end
 rows[1]={1,1,1}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
 assert(scanBar.value==400 and scanBar.total==401, 'scan bar measures listings read')
+assert(scanBar.track.shown and scanBar.rim.shown and scanFill.shown, 'active reading shows the progress bar')
 assert(F.AuctionPriceStatus():find('No price snapshot',1,true), 'partial reads do not publish prices')
 rows[1]={1,5,600}
 rows[402]={3,1,1000}
@@ -143,9 +124,8 @@ runTimer(0)
 runTimer(0)
 assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
-assert(scanBar.value==402 and scanBar.total==402 and scanBar.text.value=='Auction scan complete', 'bar shows completed scan')
-assert(scanFill.shown and scanFill.width==146 and math.abs(scanFill.coords[2]-.4)<.00001
-    and math.abs(scanFill.coords[4]-.12)<.00001, 'the completed fill uses a single frame of the profession artwork')
+assert(scanBar.text.value=='Auction prices updated' and not scanBar.rim.shown and not scanFill.shown,
+    'completion leaves a plain status label')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(#lines==1 and lines[1]=='|cffb3b3b3Auction:|r 500', 'missing vendor prices stay grey and the amount shows the full stack')
 local itemData={type=Enum.TooltipDataType.Item, id=1, guid='item-guid'}
