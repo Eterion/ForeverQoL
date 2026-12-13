@@ -9,15 +9,16 @@ local function DrawProgress()
     if not visit or not progress or not AuctionHouseFrame then return end
     if not progressBar then
         progressBar = CreateFrame('StatusBar', nil, AuctionHouseFrame)
-        progressBar:SetSize(250, 18)
-        progressBar:SetPoint('TOPRIGHT', AuctionHouseFrame, 'BOTTOMRIGHT', -5, -5)
+        -- Use the title strip between the window title and its close button.
+        progressBar:SetSize(164, 2)
+        progressBar:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -36, -18)
         progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
-        progressBar:SetStatusBarColor(.42, .30, .11)
+        progressBar:SetStatusBarColor(.78, .59, .25)
         local background = progressBar:CreateTexture(nil, 'BACKGROUND')
         background:SetAllPoints()
-        background:SetColorTexture(.06, .05, .04, .94)
+        background:SetColorTexture(.55, .42, .22, .30)
         progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
-        progressBar.text:SetPoint('CENTER')
+        progressBar.text:SetPoint('BOTTOMLEFT', progressBar, 'TOPLEFT', 0, 1)
     end
     progressBar:SetScript('OnUpdate', nil)
     if progress.readyAt then
@@ -25,7 +26,7 @@ local function DrawProgress()
         local function UpdateCooldown()
             local left = math.max(0, progress.readyAt - GetServerTime())
             progressBar:SetValue(COOLDOWN - math.min(left, COOLDOWN))
-            progressBar.text:SetText(('Auction scan available in %d:%02d'):format(math.floor(left / 60), left % 60))
+            progressBar.text:SetText(('Next scan in %d:%02d'):format(math.floor(left / 60), left % 60))
         end
         local elapsed = 0
         UpdateCooldown()
@@ -116,7 +117,7 @@ local function HandleResults()
     if not Plain(total, 'number') or total <= 0 then
         current.total, current.step = nil, nil
         status = 'The Auction House returned no listings yet.'
-        SetProgress('Waiting for auction listings…')
+        SetProgress('Waiting for listings…')
         return
     end
     -- The client can notify repeatedly for the same result buffer. A changed
@@ -128,14 +129,14 @@ local function QueueScan(currentVisit)
     local last = db.lastRequest
     local wait = Plain(last, 'number') and COOLDOWN - (GetServerTime() - last) or 0
     status = wait > 0 and 'Waiting for the scan cooldown.' or 'Scan scheduled.'
-    SetProgress('Starting auction scan…', nil, nil, wait > 0 and last + COOLDOWN or nil)
+    SetProgress('Starting scan…', nil, nil, wait > 0 and last + COOLDOWN or nil)
     C_Timer.After(math.max(1, wait), function()
         if visit ~= currentVisit then return end
         local current = { started = GetServerTime() }
         scan = current
         db.lastRequest = current.started
         status = 'Scan requested. Waiting for the Auction House.'
-        SetProgress('Waiting for auction listings…')
+        SetProgress('Waiting for listings…')
         if not pcall(C_AuctionHouse.ReplicateItems) then
             scan = nil
             status = 'The client rejected the scan request.'
