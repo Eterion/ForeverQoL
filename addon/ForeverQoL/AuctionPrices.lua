@@ -3,6 +3,50 @@ local COOLDOWN, BATCH_SIZE = 15 * 60, 400
 local db, market, visit, scan
 local tooltipHooked, status = false, 'Waiting for login.'
 local auctionLineAdded = {}
+local progressBar, progress
+
+local function DrawProgress()
+    if not visit or not progress or not AuctionHouseFrame then return end
+    if not progressBar then
+        progressBar = CreateFrame('StatusBar', nil, AuctionHouseFrame)
+        progressBar:SetSize(250, 18)
+        progressBar:SetPoint('TOPRIGHT', AuctionHouseFrame, 'BOTTOMRIGHT', -5, -5)
+        progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
+        progressBar:SetStatusBarColor(.42, .30, .11)
+        local background = progressBar:CreateTexture(nil, 'BACKGROUND')
+        background:SetAllPoints()
+        background:SetColorTexture(.06, .05, .04, .94)
+        progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
+        progressBar.text:SetPoint('CENTER')
+    end
+    progressBar:SetScript('OnUpdate', nil)
+    if progress.readyAt then
+        progressBar:SetMinMaxValues(0, COOLDOWN)
+        local function UpdateCooldown()
+            local left = math.max(0, progress.readyAt - GetServerTime())
+            progressBar:SetValue(COOLDOWN - math.min(left, COOLDOWN))
+            progressBar.text:SetText(('Auction scan available in %d:%02d'):format(math.floor(left / 60), left % 60))
+        end
+        local elapsed = 0
+        UpdateCooldown()
+        progressBar:SetScript('OnUpdate', function(_, delta)
+            elapsed = elapsed + delta
+            if elapsed < .25 then return end
+            elapsed = 0
+            UpdateCooldown()
+        end)
+    else
+        progressBar:SetMinMaxValues(0, progress.total)
+        progressBar:SetValue(progress.value)
+        progressBar.text:SetText(progress.label)
+    end
+    progressBar:Show()
+end
+
+local function SetProgress(label, value, total, readyAt)
+    progress = {label = label, value = value or 0, total = total or 1, readyAt = readyAt}
+    DrawProgress()
+end
 
 local function Plain(value, kind)
     return not (issecretvalue and issecretvalue(value)) and type(value) == kind
@@ -42,17 +86,21 @@ local function ReadResults(current, total)
         if not ok then
             scan = nil
             status = 'Reading listings failed: ' .. tostring(err)
+            SetProgress('Auction scan failed')
             return
         end
         if index < total then
             status = ('Reading auction listings (%d/%d).'):format(index, total)
+            SetProgress(('Scanning auctions: %d / %d'):format(index, total), index, total)
             C_Timer.After(0, Step)
         else
             if next(prices) then
                 db.markets[market] = { prices = prices, updated = current.started }
                 status = 'Scan complete (' .. total .. ' listings read).'
+                SetProgress('Auction scan complete', total, total)
             else
                 status = 'The scan found no usable buyouts.'
+                SetProgress('No auction prices found')
             end
             scan = nil
         end
@@ -68,6 +116,7 @@ local function HandleResults()
     if not Plain(total, 'number') or total <= 0 then
         current.total, current.step = nil, nil
         status = 'The Auction House returned no listings yet.'
+        SetProgress('Waiting for auction listings…')
         return
     end
     -- The client can notify repeatedly for the same result buffer. A changed
@@ -79,21 +128,25 @@ local function QueueScan(currentVisit)
     local last = db.lastRequest
     local wait = Plain(last, 'number') and COOLDOWN - (GetServerTime() - last) or 0
     status = wait > 0 and 'Waiting for the scan cooldown.' or 'Scan scheduled.'
+    SetProgress('Starting auction scan…', nil, nil, wait > 0 and last + COOLDOWN or nil)
     C_Timer.After(math.max(1, wait), function()
         if visit ~= currentVisit then return end
         local current = { started = GetServerTime() }
         scan = current
         db.lastRequest = current.started
         status = 'Scan requested. Waiting for the Auction House.'
+        SetProgress('Waiting for auction listings…')
         if not pcall(C_AuctionHouse.ReplicateItems) then
             scan = nil
             status = 'The client rejected the scan request.'
+            SetProgress('Auction scan request rejected')
             return
         end
         C_Timer.After(30, function()
             if scan ~= current or current.step then return end
             scan = nil
             status = 'The Auction House did not return a readable listing count within 30 seconds.'
+            SetProgress('Auction scan timed out')
         end)
     end)
 end
@@ -185,11 +238,14 @@ function F.AuctionPriceStatus()
 end
 
 local events = CreateFrame('Frame')
+events:RegisterEvent('ADDON_LOADED')
 events:RegisterEvent('AUCTION_HOUSE_SHOW')
 events:RegisterEvent('AUCTION_HOUSE_CLOSED')
 events:RegisterEvent('REPLICATE_ITEM_LIST_UPDATE')
-events:SetScript('OnEvent', function(_, event)
-    if event == 'AUCTION_HOUSE_SHOW' then
+events:SetScript('OnEvent', function(_, event, name)
+    if event == 'ADDON_LOADED' then
+        if name == 'Blizzard_AuctionHouseUI' then DrawProgress() end
+    elseif event == 'AUCTION_HOUSE_SHOW' then
         if visit then return end
         F.InstallAuctionPrices()
         if not db then return end
@@ -202,6 +258,11 @@ events:SetScript('OnEvent', function(_, event)
     elseif event == 'AUCTION_HOUSE_CLOSED' then
         if scan then status = 'The Auction House closed before the scan finished.' end
         visit, scan = nil, nil
+        progress = nil
+        if progressBar then
+            progressBar:SetScript('OnUpdate', nil)
+            progressBar:Hide()
+        end
     else
         HandleResults()
     end

@@ -10,7 +10,23 @@ local rows = {
 
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
-CreateFrame = function()
+local scanBar
+CreateFrame = function(kind, _, parent)
+    if kind=='StatusBar' then
+        assert(parent==AuctionHouseFrame, 'scan bar belongs to the auction window')
+        scanBar = {
+            SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
+            SetStatusBarColor=function() end,
+            CreateTexture=function() return {SetAllPoints=function() end, SetColorTexture=function() end} end,
+            CreateFontString=function() return {SetPoint=function() end, SetText=function(self,text) self.value=text end} end,
+            SetScript=function(self, _, callback) self.update=callback end,
+            SetMinMaxValues=function(self, _, total) self.total=total end,
+            SetValue=function(self, value) self.value=value end,
+            Show=function(self) self.shown=true end,
+            Hide=function(self) self.shown=false end,
+        }
+        return scanBar
+    end
     return {RegisterEvent=function() end, SetScript=function(_, _, callback) events=callback end}
 end
 C_Timer = {After=function(delay, callback) callbacks[#callbacks + 1]={delay, callback} end}
@@ -61,15 +77,21 @@ F.InstallAuctionPrices()
 assert(not ForeverQoLDB.auctionPrices, 'market data can be unavailable at login')
 faction='Alliance'
 events(nil, 'AUCTION_HOUSE_SHOW')
+AuctionHouseFrame={}
+events(nil, 'ADDON_LOADED', 'Blizzard_AuctionHouseUI')
+assert(scanBar.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
 events(nil, 'AUCTION_HOUSE_CLOSED')
+assert(not scanBar.shown, 'closing hides the bar')
 table.remove(callbacks, 1)[2]()
 assert(requests==0, 'closing before the timer prevents a request')
 events(nil, 'AUCTION_HOUSE_SHOW')
 table.remove(callbacks, 1)[2]()
 assert(requests==1, 'opening the auction house requests a scan automatically')
+assert(scanBar.text.value:find('Waiting',1,true) and scanBar.value==0, 'waiting for the server shows no invented progress')
 for i=6,401 do rows[i]={3,1,1000} end
 rows[1]={1,1,1}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
+assert(scanBar.value==400 and scanBar.total==401, 'scan bar measures listings read')
 assert(F.AuctionPriceStatus():find('No price snapshot',1,true), 'partial reads do not publish prices')
 rows[1]={1,5,600}
 rows[402]={3,1,1000}
@@ -81,6 +103,7 @@ runTimer(0)
 runTimer(0)
 assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
+assert(scanBar.value==402 and scanBar.total==402 and scanBar.text.value=='Auction scan complete', 'bar shows completed scan')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(#lines==1 and lines[1]=='|cffb3b3b3Auction:|r 500', 'missing vendor prices stay grey and the amount shows the full stack')
 local itemData={type=Enum.TooltipDataType.Item, id=1, guid='item-guid'}
@@ -112,8 +135,13 @@ events(nil, 'AUCTION_HOUSE_CLOSED')
 now=1060
 events(nil, 'AUCTION_HOUSE_SHOW')
 assert(callbacks[#callbacks][1]==840, 'reopening waits out the remaining cooldown')
+assert(scanBar.text.value:find('14:00',1,true) and scanBar.update, 'cooldown shows a live countdown')
+now=1061
+scanBar.update(scanBar, .5)
+assert(scanBar.text.value:find('13:59',1,true), 'countdown advances without another scan request')
 now=1900
 callbacks[#callbacks][2]()
+assert(not scanBar.update, 'countdown updates stop when the scan starts')
 rows={}
 events(nil, 'REPLICATE_ITEM_LIST_UPDATE')
 post(GameTooltip, {id=1, hyperlink='item:1'})
