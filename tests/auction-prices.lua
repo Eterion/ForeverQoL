@@ -10,7 +10,10 @@ local rows = {
 
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
-local scanBar, scanFrame, scanInset
+local scanBar, scanFrame, scanInset, scanFill
+C_Texture = {GetAtlasInfo=function()
+    return {file=123, height=1020, leftTexCoord=.2, rightTexCoord=.6, topTexCoord=.1, bottomTexCoord=.7}
+end}
 CreateFrame = function(kind, name, parent, template)
     if template=='InsetFrameTemplate' then
         assert(parent==AuctionHouseFrame, 'the scan recess belongs to the auction footer')
@@ -39,7 +42,16 @@ CreateFrame = function(kind, name, parent, template)
         assert(parent==scanFrame, 'the fill sits inside the border')
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
-            SetStatusBarColor=function() end,
+            SetStatusBarColor=function() end, GetWidth=function() return 146 end,
+            CreateTexture=function()
+                scanFill = {
+                    SetTexture=function() end, SetPoint=function() end,
+                    SetShown=function(self, shown) self.shown=shown end,
+                    SetWidth=function(self, width) self.width=width end,
+                    SetTexCoord=function(self, ...) self.coords={...} end,
+                }
+                return scanFill
+            end,
             CreateFontString=function()
                 return {
                     SetPoint=function() end, SetText=function(self,text) self.value=text end,
@@ -132,6 +144,8 @@ runTimer(0)
 assert(requests==1 and F.AuctionPriceStatus():find('Scan complete',1,true),
     'a changed count restarts the read and the response deadline does not cancel active batches')
 assert(scanBar.value==402 and scanBar.total==402 and scanBar.text.value=='Auction scan complete', 'bar shows completed scan')
+assert(scanFill.shown and scanFill.width==146 and math.abs(scanFill.coords[2]-.4)<.00001
+    and math.abs(scanFill.coords[4]-.12)<.00001, 'the completed fill uses a single frame of the profession artwork')
 post(GameTooltip, {id=1, guid='item-guid'})
 assert(#lines==1 and lines[1]=='|cffb3b3b3Auction:|r 500', 'missing vendor prices stay grey and the amount shows the full stack')
 local itemData={type=Enum.TooltipDataType.Item, id=1, guid='item-guid'}
