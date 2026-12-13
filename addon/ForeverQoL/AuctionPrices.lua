@@ -6,14 +6,13 @@ local auctionLineAdded = {}
 local progressFrame, progressBar, progress
 
 local function DrawProgress()
-    if not visit or not progress or not AuctionHouseFrame then return end
+    local moneyBorder = AuctionHouseFrame and AuctionHouseFrame.MoneyFrameBorder
+    if not visit or not progress or not moneyBorder then return end
     if not progressBar then
-        -- The title container draws above the auction window's frame art.
-        local header = AuctionHouseFrame.TitleContainer or AuctionHouseFrame
-        -- Use the title strip between the window title and its close button.
-        progressFrame = CreateFrame('Frame', nil, header)
-        progressFrame:SetSize(144, 18)
-        progressFrame:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -32, -2)
+        -- Leave room for the decorative cap on the right of the money display.
+        progressFrame = CreateFrame('Frame', nil, moneyBorder)
+        progressFrame:SetSize(144, 17)
+        progressFrame:SetPoint('LEFT', moneyBorder, 'RIGHT', 12, 0)
         -- Use the Forever Professions Book's rank-bar track and border.
         local background = progressFrame:CreateTexture(nil, 'BACKGROUND')
         background:SetAllPoints()
