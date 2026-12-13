@@ -10,10 +10,19 @@ local rows = {
 
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
-local scanBar
-CreateFrame = function(kind, _, parent)
+local scanBar, scanFrame
+CreateFrame = function(kind, _, parent, template)
+    if template=='ThinGoldEdgeTemplate' then
+        assert(parent==AuctionHouseFrame.TitleContainer, 'the framed scan bar sits on the native header layer')
+        scanFrame = {
+            SetSize=function() end, SetPoint=function() end,
+            Show=function(self) self.shown=true end,
+            Hide=function(self) self.shown=false end,
+        }
+        return scanFrame
+    end
     if kind=='StatusBar' then
-        assert(parent==AuctionHouseFrame.TitleContainer, 'scan bar sits on the native header layer')
+        assert(parent==scanFrame, 'the fill sits inside the border')
         scanBar = {
             SetSize=function() end, SetPoint=function() end, SetStatusBarTexture=function() end,
             SetStatusBarColor=function() end,
@@ -22,8 +31,6 @@ CreateFrame = function(kind, _, parent)
             SetScript=function(self, _, callback) self.update=callback end,
             SetMinMaxValues=function(self, _, total) self.total=total end,
             SetValue=function(self, value) self.value=value end,
-            Show=function(self) self.shown=true end,
-            Hide=function(self) self.shown=false end,
         }
         return scanBar
     end
@@ -79,9 +86,9 @@ faction='Alliance'
 events(nil, 'AUCTION_HOUSE_SHOW')
 AuctionHouseFrame={TitleContainer={}}
 events(nil, 'ADDON_LOADED', 'Blizzard_AuctionHouseUI')
-assert(scanBar.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
+assert(scanFrame.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
 events(nil, 'AUCTION_HOUSE_CLOSED')
-assert(not scanBar.shown, 'closing hides the bar')
+assert(not scanFrame.shown, 'closing hides the bar')
 table.remove(callbacks, 1)[2]()
 assert(requests==0, 'closing before the timer prevents a request')
 events(nil, 'AUCTION_HOUSE_SHOW')

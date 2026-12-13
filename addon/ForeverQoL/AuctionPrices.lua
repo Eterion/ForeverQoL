@@ -3,24 +3,27 @@ local COOLDOWN, BATCH_SIZE = 15 * 60, 400
 local db, market, visit, scan
 local tooltipHooked, status = false, 'Waiting for login.'
 local auctionLineAdded = {}
-local progressBar, progress
+local progressFrame, progressBar, progress
 
 local function DrawProgress()
     if not visit or not progress or not AuctionHouseFrame then return end
     if not progressBar then
         -- The title container draws above the auction window's frame art.
         local header = AuctionHouseFrame.TitleContainer or AuctionHouseFrame
-        progressBar = CreateFrame('StatusBar', nil, header)
         -- Use the title strip between the window title and its close button.
-        progressBar:SetSize(164, 3)
-        progressBar:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -36, -17)
+        progressFrame = CreateFrame('Frame', nil, header, 'ThinGoldEdgeTemplate')
+        progressFrame:SetSize(164, 20)
+        progressFrame:SetPoint('TOPRIGHT', AuctionHouseFrame, 'TOPRIGHT', -36, -1)
+        progressBar = CreateFrame('StatusBar', nil, progressFrame)
+        progressBar:SetPoint('TOPLEFT', 3, -2)
+        progressBar:SetPoint('BOTTOMRIGHT', -3, 2)
         progressBar:SetStatusBarTexture('Interface\\TargetingFrame\\UI-StatusBar')
-        progressBar:SetStatusBarColor(.78, .59, .25)
+        progressBar:SetStatusBarColor(.54, .37, .13)
         local background = progressBar:CreateTexture(nil, 'BACKGROUND')
         background:SetAllPoints()
-        background:SetColorTexture(.55, .42, .22, .30)
+        background:SetColorTexture(.09, .06, .04, 1)
         progressBar.text = progressBar:CreateFontString(nil, 'OVERLAY', 'GameFontHighlightSmall')
-        progressBar.text:SetPoint('BOTTOMLEFT', progressBar, 'TOPLEFT', 0, 1)
+        progressBar.text:SetPoint('CENTER')
     end
     progressBar:SetScript('OnUpdate', nil)
     if progress.readyAt then
@@ -43,7 +46,7 @@ local function DrawProgress()
         progressBar:SetValue(progress.value)
         progressBar.text:SetText(progress.label)
     end
-    progressBar:Show()
+    progressFrame:Show()
 end
 
 local function SetProgress(label, value, total, readyAt)
@@ -264,7 +267,7 @@ events:SetScript('OnEvent', function(_, event, name)
         progress = nil
         if progressBar then
             progressBar:SetScript('OnUpdate', nil)
-            progressBar:Hide()
+            progressFrame:Hide()
         end
     else
         HandleResults()
