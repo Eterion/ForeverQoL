@@ -3,17 +3,24 @@ local COOLDOWN, BATCH_SIZE = 15 * 60, 400
 local db, market, visit, scan
 local tooltipHooked, status = false, 'Waiting for login.'
 local auctionLineAdded = {}
-local progressFrame, progressBar, progress
+local progressInset, progressBar, progress
 
 local function DrawProgress()
     local moneyBorder = AuctionHouseFrame and AuctionHouseFrame.MoneyFrameBorder
-    if not visit or not progress or not moneyBorder then return end
+    local moneyInset = AuctionHouseFrame and AuctionHouseFrame.MoneyFrameInset
+    if not visit or not progress or not moneyBorder or not moneyInset then return end
     if not progressBar then
-        -- Leave room for the decorative cap on the right of the money display.
-        progressFrame = CreateFrame('Frame', nil, moneyBorder, 'ThinGoldEdgeTemplate')
+        progressInset = CreateFrame('Frame', nil, AuctionHouseFrame, 'InsetFrameTemplate')
+        progressInset:SetFrameLevel(moneyInset:GetFrameLevel())
+        progressInset:SetWidth(moneyInset:GetWidth())
+        progressInset:SetPoint('TOPLEFT', moneyInset, 'TOPRIGHT')
+        progressInset:SetPoint('BOTTOMLEFT', moneyInset, 'BOTTOMRIGHT')
+
+        -- The template uses named left/right textures as anchors for its middle.
+        local progressFrame = CreateFrame('Frame', 'ForeverQoLAuctionProgressFrame', progressInset, 'ThinGoldEdgeTemplate')
         progressFrame:SetWidth(moneyBorder:GetWidth())
-        progressFrame:SetPoint('TOPLEFT', moneyBorder, 'TOPRIGHT', 12, 0)
-        progressFrame:SetPoint('BOTTOMLEFT', moneyBorder, 'BOTTOMRIGHT', 12, 0)
+        progressFrame:SetPoint('TOPLEFT', progressInset, 'TOPLEFT', 4, -2)
+        progressFrame:SetPoint('BOTTOMLEFT', progressInset, 'BOTTOMLEFT', 4, 3)
         progressBar = CreateFrame('StatusBar', nil, progressFrame)
         progressBar:SetPoint('TOPLEFT', 6, -4)
         progressBar:SetPoint('BOTTOMRIGHT', -6, 4)
@@ -43,7 +50,7 @@ local function DrawProgress()
         progressBar:SetValue(progress.value)
         progressBar.text:SetText(progress.label)
     end
-    progressFrame:Show()
+    progressInset:Show()
 end
 
 local function SetProgress(label, value, total, readyAt)
@@ -264,7 +271,7 @@ events:SetScript('OnEvent', function(_, event, name)
         progress = nil
         if progressBar then
             progressBar:SetScript('OnUpdate', nil)
-            progressFrame:Hide()
+            progressInset:Hide()
         end
     else
         HandleResults()

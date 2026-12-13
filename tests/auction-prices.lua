@@ -10,21 +10,28 @@ local rows = {
 
 ForeverQoLDB = {}
 Enum = {TooltipDataType={Item=0}, TooltipDataLineType={SellPrice=11}}
-local scanBar, scanFrame
-CreateFrame = function(kind, _, parent, template)
-    if kind=='Frame' and parent then
-        assert(parent==AuctionHouseFrame.MoneyFrameBorder and template=='ThinGoldEdgeTemplate',
-            'the scan bar uses the money display frame in the footer')
-        scanFrame = {
-            SetWidth=function(_, width) assert(width==parent:GetWidth(), 'the footer frames are equally wide') end,
+local scanBar, scanFrame, scanInset
+CreateFrame = function(kind, name, parent, template)
+    if template=='InsetFrameTemplate' then
+        assert(parent==AuctionHouseFrame, 'the scan recess belongs to the auction footer')
+        scanInset = {
+            SetFrameLevel=function() end, SetWidth=function() end,
             SetPoint=function(_, point, relativeTo, relativePoint, x, y)
-                assert(relativeTo==parent and x>0 and y==0
+                assert(relativeTo==AuctionHouseFrame.MoneyFrameInset and not x and not y
                     and ((point=='TOPLEFT' and relativePoint=='TOPRIGHT')
                         or (point=='BOTTOMLEFT' and relativePoint=='BOTTOMRIGHT')),
-                    'both edges of the scan bar align with the money display')
+                    'the scan and money recesses meet with no extra gap')
             end,
             Show=function(self) self.shown=true end,
             Hide=function(self) self.shown=false end,
+        }
+        return scanInset
+    end
+    if kind=='Frame' and parent then
+        assert(parent==scanInset and name and template=='ThinGoldEdgeTemplate',
+            'the named gold frame is nested inside the scan recess')
+        scanFrame = {
+            SetWidth=function() end, SetPoint=function() end,
         }
         return scanFrame
     end
@@ -90,11 +97,14 @@ F.InstallAuctionPrices()
 assert(not ForeverQoLDB.auctionPrices, 'market data can be unavailable at login')
 faction='Alliance'
 events(nil, 'AUCTION_HOUSE_SHOW')
-AuctionHouseFrame={MoneyFrameBorder={GetWidth=function() return 158 end}}
+AuctionHouseFrame={
+    MoneyFrameBorder={GetWidth=function() return 158 end},
+    MoneyFrameInset={GetWidth=function() return 165 end, GetFrameLevel=function() return 1 end},
+}
 events(nil, 'ADDON_LOADED', 'Blizzard_AuctionHouseUI')
-assert(scanFrame.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
+assert(scanInset.shown and scanBar.text.value:find('Starting',1,true), 'progress attaches when the auction window loads')
 events(nil, 'AUCTION_HOUSE_CLOSED')
-assert(not scanFrame.shown, 'closing hides the bar')
+assert(not scanInset.shown, 'closing hides the bar and its recess')
 table.remove(callbacks, 1)[2]()
 assert(requests==0, 'closing before the timer prevents a request')
 events(nil, 'AUCTION_HOUSE_SHOW')
